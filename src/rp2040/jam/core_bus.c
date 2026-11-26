@@ -20,8 +20,8 @@
 #if (BUSLOG_SIZE & (BUSLOG_SIZE-1))
 #error BUSLOG_SIZE is not a power of 2
 #endif
-uint32_t buslog_states[BUSLOG_SIZE] = { 0 };
-uint32_t cycle_counter = 0;      // this is also hard bound to buslog_states index
+volatile uint32_t buslog_states[BUSLOG_SIZE] = { 0 };
+volatile uint32_t cycle_counter = 0;      // this is also hard bound to buslog_states index
 
 uint8_t  ram[0x10000] = { 0 };   // 64k of RAM and I/O
 uint8_t  rom[FLASH_DRIVE_START_TXT-FLASH_KERNEL_START_TXT]; // buffer for roms
@@ -58,7 +58,7 @@ void debug_raw_backtrace()
 
 void debug_get_backtrace( uint32_t **trace, uint32_t *entries, uint32_t *start )
 {
-   *trace   = &buslog_states[0];
+   *trace   = (uint32_t*)&buslog_states[0];
    *entries = BUSLOG_SIZE;
    *start   = cycle_counter & (BUSLOG_SIZE - 1);
 }

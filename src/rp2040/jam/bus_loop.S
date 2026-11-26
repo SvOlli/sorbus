@@ -42,7 +42,8 @@
 .cpu cortex-m0plus
 .thumb
 
-.section .time_critical.bus_run_asm, "ax", %progbits
+@ .section .time_critical.bus_run_asm, "ax", %progbits
+.section .text.bus_run_asm, "ax"
 .align 2
 
 .global bus_run_asm
@@ -98,7 +99,7 @@ bus_run_asm:
 @ entry: setup the loop
 @ -------------------------------------------------------------------------
 
-   bl    multicore_lockout_victim_init
+   @bl    multicore_lockout_victim_init
 
    @ clear cycle counter
    movs  r3, #0
@@ -219,6 +220,10 @@ bus_run_asm:
    bne   .L_multicore_wait
    str   r5, [r3, #SIO_FIFO_WR_OFFSET]
    b     .L_multicore_fifo_done
+
+@ =========================================================================
+@ time critical path starts here
+@ =========================================================================
 
 @ -------------------------------------------------------------------------
 @ loops from bottom to here
@@ -371,7 +376,7 @@ bus_run_asm:
 
    @ mask 65C02 R/W
    ands  r7, r0                              @ 1cy
-   beq   .L_65c02_reading                    @ 1cy --> 12cy
+   bne   .L_65c02_reading                    @ 1cy --> 12cy
                                              @ --> 11cy
 
 @ =========================================================================
@@ -483,7 +488,7 @@ bus_run_asm:
 
    @ this write should occur at least 20ns (3 cycles) before CLK goes
    @ low having 33 cycles for each CLK phase, it means at cycle 30 or
-   @ earlier. we are at cycle 28 here.
+   @ earlier. we are at cycle (or ~35ns) 28 here.
    @ "mission accomplished. congratulations!"
    @    -- impossible mission
 

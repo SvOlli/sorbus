@@ -93,7 +93,7 @@ extern const char *sorbus_version;
 // core_bus.c
 void setup_bankptrs();
 // measure cycles per second and also use for logindex
-extern uint32_t cycle_counter;          // this is also hard bound to buslog_states index
+extern volatile uint32_t cycle_counter;         // this is also hard bound to buslog_states index
 
 
 // 64k of RAM and I/O cache
@@ -140,6 +140,8 @@ const char *debug_get_info( debug_info_t page );
 // Core1: handle 65c02 bus
 extern uint32_t multicore_fifo_overflow_counter;
 void bus_run();
+// bus_loop.S
+void bus_run_asm();
 
 void info_bus_vars( char *b, size_t bsize );
 void debug_get_backtrace( uint32_t **trace, uint32_t *entries, uint32_t *start );

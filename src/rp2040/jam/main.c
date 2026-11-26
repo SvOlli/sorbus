@@ -64,6 +64,14 @@ void system_cpu_detect()
 }
 
 
+extern volatile uint32_t *buslog_states;
+void bus_run_w()
+{
+   multicore_lockout_victim_init();
+   memset( (void*)buslog_states, 1024, sizeof(uint32_t) );
+   bus_run_asm();
+}
+
 int main()
 {
    // setup UART

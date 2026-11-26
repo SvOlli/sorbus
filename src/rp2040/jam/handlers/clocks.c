@@ -68,8 +68,9 @@ void info_cyclecount( char *buffer, size_t size )
 
    for( i = cycles_index+1; i != cycles_index; i = (i+1) & 0x0F )
    {
-      used += snprintf( buffer+used, size-used-1, "%8d\n", cycles_list[i] );
+      used += snprintf( buffer+used, size-used-1, "%9d\n", cycles_list[i] );
    }
+   used += snprintf( buffer+used, size-used-1, "0x%08x\n", cycle_counter );
 }
 
 
