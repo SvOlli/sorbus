@@ -16,7 +16,7 @@
 //#include <hardware/clocks.h>
 
 // number of states should be power of 2
-#define BUSLOG_SIZE (1024)
+#define BUSLOG_SIZE (4096)
 #if (BUSLOG_SIZE & (BUSLOG_SIZE-1))
 #error BUSLOG_SIZE is not a power of 2
 #endif
@@ -25,7 +25,6 @@ volatile uint32_t cycle_counter = 0;      // this is also hard bound to buslog_s
 
 uint8_t  ram[0x10000] = { 0 };   // 64k of RAM and I/O
 uint8_t  rom[FLASH_DRIVE_START_TXT-FLASH_KERNEL_START_TXT]; // buffer for roms
-const uint8_t *romptr;           // pointer into current ROM/RAM bank at $E000
 uint16_t address = 0;
 uint32_t bus_stop_cause = 0;
 //uint32_t busstate;

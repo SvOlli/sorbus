@@ -42,8 +42,8 @@
 .cpu cortex-m0plus
 .thumb
 
-@ .section .time_critical.bus_run_asm, "ax", %progbits
-.section .text.bus_run_asm, "ax"
+.section .time_critical.bus_run_asm, "ax", %progbits
+@.section .text.bus_run_asm, "ax"
 .align 2
 
 .global bus_run_asm
@@ -59,6 +59,11 @@
 .endm
 
 @ =========================================================================
+@ C variables defined here
+@ =========================================================================
+.global romptr
+
+@ =========================================================================
 @ external C variables
 @ =========================================================================
 .extern bankptrs
@@ -66,7 +71,6 @@
 .extern cycle_counter
 .extern multicore_lockout_victim_init
 .extern ram
-.extern romptr
 
 @ =========================================================================
 @ register usage
@@ -310,7 +314,7 @@ bus_run_asm:
    ldr   r5, =cycle_counter                  @ 2cy
    str   r7, [r5]                            @ 2cy
    @ move bits up to discard bits and get them down again
-   @ --> and #0x00000FFF
+   @ --> and #0x00000FFF (4096 entries)
    lsls  r7, r7, #20                         @ 1cy
    lsrs  r7, r7, #20                         @ 1cy
    @ align index to 32bit addressing
@@ -333,7 +337,7 @@ bus_run_asm:
 @ --> 27cy
 .L_loop_entry:
    @ r9 = romptr
-   ldr   r5, =romptr                         @ 2cy
+   ldr   r5, romptr                          @ 2cy
    mov   r9, r5                              @ 1cy
 
    @ r5 = memptr -> RAM
@@ -353,10 +357,10 @@ bus_run_asm:
 @ -------------------------------------------------------------------------
 
    @ r0 = 0x00FF0000
-   movs  r0, #0xFF                           @ 1cy
-   lsls  r0, r0, #16                         @ 1cy
-   @ data bus direction: read
-   str   r0, [r3, #SIO_GPIO_OE_SET_OFFSET]   @ 1cy
+   movs  r7, #0xFF                           @ 1cy
+   lsls  r7, r7, #16                         @ 1cy
+   @ data bus direction: read -> CLR
+   str   r7, [r3, #SIO_GPIO_OE_CLR_OFFSET]   @ 1cy
 
    @ CLK: pin 26 -> R/W: pin 25
    lsrs  r7, r4, #1                          @ 1cy
@@ -471,14 +475,14 @@ bus_run_asm:
    movs  r7, #0xFF                           @ 1cy
    lsls  r7, r7, #16                         @ 1cy
 
-   @ data bus direction: write
-   str   r7, [r3, #SIO_GPIO_OE_CLR_OFFSET]   @ 1cy
+   @ data bus direction: write -> SET
+   str   r7, [r3, #SIO_GPIO_OE_SET_OFFSET]   @ 1cy
 
    @ remove data bus data from GPIO shadow
-   bics  r0, r0, r7   @ r7 = r0 & ~r6        @ 1cy
+   bics  r0, r0, r7   @ r0 = r0 & ~r7        @ 1cy
 
    @ get data from memory
-   ldrb  r2, [r7, r1]                        @ 1cy
+   ldrb  r2, [r5, r1]                        @ 1cy
 
    @ combine with GPIO shadow
    lsls  r7, r2, #16                         @ 1cy
@@ -495,3 +499,6 @@ bus_run_asm:
 @ --> 28cy
 .L_end_of_high_at_28cy:
    b     .L_main_loop
+
+romptr:
+   .word 0xefbeadde
