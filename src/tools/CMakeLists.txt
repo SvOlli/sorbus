@@ -6,6 +6,10 @@ pkg_check_modules(GD REQUIRED gdlib)
 
 include(host-toolchain.cmake)
 
+# tool code exported from external sources got it's own directory
+# for a cleaner build structure
+add_subdirectory(3rdparty)
+
 function(bin2h h_file bin_file label c_file)
 # NOTE: label is used twice here:
 # 1) label in output.h file
