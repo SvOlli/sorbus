@@ -73,7 +73,7 @@ void system_reset( bool init )
       // clear out RAM
       memset( &ram[0x0000], 0, sizeof( ram ) );
       // copy ROM from flash
-      memcpy( &rom[0x0000], (const void*)FLASH_KERNEL_START, sizeof( rom ) );
+      memcpy( &rom[0x0000], (const void*)FLASH_KERNEL_START, ROMS_SIZE );
 
       already_running = false;
    }

@@ -68,7 +68,7 @@ extern volatile uint32_t *buslog_states;
 void bus_run_w()
 {
    multicore_lockout_victim_init();
-   memset( (void*)buslog_states, 1024, sizeof(uint32_t) );
+   memset( (void*)buslog_states, 4096, sizeof(uint32_t) );
    bus_run_asm();
 }
 
@@ -77,7 +77,7 @@ int main()
    // setup UART
    stdio_init_all();
 
-#if 0
+#if 1
    // give some time to connect to console
    sleep_ms( 2000 );
    puts( sorbus_version );
@@ -85,8 +85,8 @@ int main()
 
    // for toying with overclocking
    set_sys_clock_khz( 133000, false );
+   //set_sys_clock_khz( 200000, false );
 
-   setup_bankptrs();
    dhara_flash_init();
    bus_init();
    system_cpu_detect();

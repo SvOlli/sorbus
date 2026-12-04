@@ -20,28 +20,18 @@
 #if (BUSLOG_SIZE & (BUSLOG_SIZE-1))
 #error BUSLOG_SIZE is not a power of 2
 #endif
-volatile uint32_t buslog_states[BUSLOG_SIZE] = { 0 };
-volatile uint32_t cycle_counter = 0;      // this is also hard bound to buslog_states index
 
-uint8_t  ram[0x10000] = { 0 };   // 64k of RAM and I/O
-uint8_t  rom[FLASH_DRIVE_START_TXT-FLASH_KERNEL_START_TXT]; // buffer for roms
+uint32_t buslog_states[BUSLOG_SIZE] = { 0 };
+//volatile uint32_t cycle_counter = 0;      // this is also hard bound to buslog_states index
+
+// ROM needs to be after RAM in memory for optimized assembly access
+uint8_t  memory[0x10000+ROMS_SIZE] = { 0 };
+uint8_t  *ram = &memory[0x00000];   // 64k of RAM and I/O
+uint8_t  *rom = &memory[0x10000];   // buffer for roms
 uint16_t address = 0;
 uint32_t bus_stop_cause = 0;
 //uint32_t busstate;
 uint32_t multicore_fifo_overflow_counter = 0;
-
-uint8_t *bankptrs[0x100] = { 0 };
-
-
-void setup_bankptrs()
-{
-   bankptrs[0] = &ram[0];
-   for( uint i = 1; i < 0x100; ++i )
-   {
-      bankptrs[i] = i <= NUMBER_OF_BANKS ? &rom[(i-1) << 13] : &rom[0];
-      bankptrs[i] -= 0xE000;
-   }
-}
 
 
 void debug_raw_backtrace()
@@ -60,20 +50,6 @@ void debug_get_backtrace( uint32_t **trace, uint32_t *entries, uint32_t *start )
    *trace   = (uint32_t*)&buslog_states[0];
    *entries = BUSLOG_SIZE;
    *start   = cycle_counter & (BUSLOG_SIZE - 1);
-}
-
-
-void info_bus_vars( char *b, size_t bsize )
-{
-   int   used = 0;
-   int i;
-   used += snprintf( b+used, bsize-used, "ram    @ 0x%p\n", &ram[0] );
-   used += snprintf( b+used, bsize-used, "rom    @ 0x%p\n", &rom[0] );
-   used += snprintf( b+used, bsize-used, "romptr @ 0x%p\n", romptr );
-   for( i = 0; i < 7; ++i )
-   {
-      used += snprintf( b+used, bsize-used, "ptr[%d] @ 0x%p\n", i, bankptrs[i] );
-   }
 }
 
 
@@ -111,13 +87,13 @@ void bus_run()
                else
                {
                   ++multicore_fifo_overflow_counter;
-#if 1
+#if 0
                   internal_error( __FILE__, __LINE__, " fifo overflow", buslog_states[cycle_counter & (BUSLOG_SIZE-1)] );
 #endif
                }
                if( address == 0xDF00 )
                {
-                  romptr = bankptrs[ram[address]];
+                  romptr = &ram[0 + (ram[address] * 0x2000)];
                }
             }
          }

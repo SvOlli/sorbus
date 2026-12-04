@@ -11,12 +11,27 @@
 @ the 65C02 CPU
 @ =========================================================================
 
+#if TEST_CODE
+#include <hardware/platform_defs.h>
+.global SIO_BASE
+#else
 #include <hardware/regs/addressmap.h>
+// #include <hardware/regs/timer.h>
+// #include <hardware/regs/io_bank0.h>
+// #include <hardware/regs/pads_bank0.h>
+// #include <hardware/regs/m0plus.h>
+
+#if (0xD0 << 24) != SIO_BASE
+#error SIO_BASE is not set as expected
+#endif
+#endif
 #include <hardware/regs/sio.h>
-#include <hardware/regs/timer.h>
-#include <hardware/regs/io_bank0.h>
-#include <hardware/regs/pads_bank0.h>
-#include <hardware/regs/m0plus.h>
+
+
+#ifndef TEST_CODE
+#define TEST_CODE 0
+#endif
+
 
 #ifndef BUS_CONFIG_mask_clock
 #define BUS_CONFIG_mask_clock 0x02000000
@@ -26,6 +41,11 @@
 @ define first byte in internal I/O page that should not trigger the FIFO
 #define FIFO_TRIGGER_BOUNDRY_READ   0x0D
 #define FIFO_TRIGGER_BOUNDRY_WRITE  0x78
+#define NUMBER_OF_BANKS             0x05
+
+@ input/output is better understandable than clr/set
+#define SIO_GPIO_OE_IN_OFFSET       SIO_GPIO_OE_CLR_OFFSET
+#define SIO_GPIO_OE_OUT_OFFSET      SIO_GPIO_OE_SET_OFFSET
 
 @ =========================================================================
 @ notes that will help with implementation
@@ -34,6 +54,17 @@
 @ - ideally 32 cycles in each clock high and low state will result in a
 @   2MHz clock for the 65c02
 @ =========================================================================
+
+@ sanity checks for assumptions made in this code
+
+#if (0x02 << 24) != BUS_CONFIG_mask_clock
+#error BUS_CONFIG_mask_clock is not set as expected
+#endif
+
+#if BUS_CONFIG_mask_rdy != (BUS_CONFIG_mask_clock << 1)
+#error BUS_CONFIG_mask_rdy/BUS_CONFIG_mask_clock are not as expected
+#endif
+
 
 @ =========================================================================
 @ assembler set up
@@ -53,14 +84,23 @@
 @ macro Definitions
 @ =========================================================================
 .macro delay count
-    .rept \count
-        nop
-    .endr
+   .if \count < 5
+      .rept \count
+         nop
+      .endr
+   .else
+      bl    .L_delay_\count
+   .endif
+.endm
+
+.macro strx reg, variable
+   str \reg, [sp, #(\variable - .L_sp_base)]
 .endm
 
 @ =========================================================================
 @ C variables defined here
 @ =========================================================================
+.global cycle_counter
 .global romptr
 
 @ =========================================================================
@@ -78,20 +118,22 @@
 
 @  r0: 65c02 cpu bus as read by GPIOs
 @  r1: 65c02 addressbus
-@  r2: 65c02 databus
-@  r3: #0xD0000000: RP2040 SIO bank start
-@  r4: #0x02000000: 65C02 CLK mask
+@  r2: #0x00FF0000: 65C02 data bus mask
+@  r3: #0x02000000: 65C02 CLK mask
+@  r4: #0xD0000000: RP2040 SIO bank start
 @  r5: memptr
-@  r6: scratch / end of fifo area / fifo flag
+@  r6: scratch
 @  r7: scratch
-@  r8: cycle_counter
-@  r9: romptr
+@  r8: marker for FIFO
+@  r9: #0x0000DF0D: 65C02 internal I/O read end
 @ r10: #0x0000D000: 65C02 I/O start
 @ r11: #0x0000DF00: 65C02 internal I/O start
 @ r12: #0x0000E000: 65C02 ROM start
-@ r13/sp:
+@ r13/sp: variables base (required for writing)
 @ r14/lr:
 @ r15/pc:
+
+@ r8: =r11 if FIFO needs to be triggered, =r10 if not
 
 @ =========================================================================
 @ assembly code section
@@ -103,61 +145,204 @@ bus_run_asm:
 @ entry: setup the loop
 @ -------------------------------------------------------------------------
 
+#if TEST_CODE
+   push  {r0, r1, r2, r3, r4, r5, r6, r7, lr}
+   mov   r0, r8
+   mov   r1, r9
+   mov   r2, r10
+   mov   r3, r11
+   mov   r4, r12
+   push  {r0, r1, r2, r3, r4}
+   bkpt  0x10  @enable tracing output
+
+   @ use sp as the base for the variables
+   mov   r4, sp
+   ldr   r7, .L_sp_base
+   mov   sp, r7
+   strx  r4, saved_stack
+#else
    @bl    multicore_lockout_victim_init
 
-   @ clear cycle counter
-   movs  r3, #0
-   mov   r8, r3
+   @ use sp as the base for the variables
+   ldr   r7, .L_sp_base
+   mov   sp, r7
+#endif
+
+   @ set constant: GPIO data bus mask (0x00FF0000)
+   movs  r2, #0xFF
+   lsls  r2, r2, #16
+   @ from here on r3 is always 65C02 CLK
+   movs  r3, #0x02
+   lsls  r3, r3, #24
+   @ from here on r4 is always SIO_BASE
+   movs  r4, #0xD0
+   lsls  r4, r4, #24
+
+   @ copy the start of ram to cache to save an indirection
+   ldr   r5, =ram
+   ldr   r5, [r5]
+   strx  r5, ramstart
+
+   ldr   r6, =buslog_states
+   strx  r6, buslog
+
    @ set constant: start of external I/O
-   ldr   r3, =0xD000
-   mov   r10, r3
+   @movs  r7, #0xD0
+   @lsls  r7, r7, #8
+   lsrs  r7, r4, #16
+   mov   r10, r7
    @ set constant: start of internal I/O
-   ldr   r3, =0xDF00
-   mov   r11, r3
+   movs  r7, #0xDF
+   lsls  r7, r7, #8
+   mov   r11, r7
+   @ set constant: end of internal read I/O
+   adds  r7, #FIFO_TRIGGER_BOUNDRY_READ
+   mov   r9, r7
    @ set constant: start of ROM
-   ldr   r3, =0xE000
-   mov   r12, r3
-   @ from here on r3 is always SIO_BASE
-   ldr   r3, =SIO_BASE
-   @ from here on r4 is always 65C02 CLK
-   ldr   r4, =BUS_CONFIG_mask_clock
+   movs  r7, #0xE0
+   lsls  r7, r7, #8
+   mov   r12, r7
 
-   b     .L_loop_entry
+#if TEST_CODE
+   ldr   r4, =SIO_BASE
+#endif
 
+   b     .L_main_loop
+
+.L_delay_21:
+   nop                                       @ 1cy
+.L_delay_20:
+   nop                                       @ 1cy
+.L_delay_19:
+   nop                                       @ 1cy
+.L_delay_18:
+   nop                                       @ 1cy
+.L_delay_17:
+   nop                                       @ 1cy
+.L_delay_16:
+   nop                                       @ 1cy
+.L_delay_15:
+   nop                                       @ 1cy
+.L_delay_14:
+   nop                                       @ 1cy
+.L_delay_13:
+   nop                                       @ 1cy
+.L_delay_12:
+   nop                                       @ 1cy
+.L_delay_11:
+   nop                                       @ 1cy
+.L_delay_10:
+   nop                                       @ 1cy
+.L_delay_9:
+   nop                                       @ 1cy
+.L_delay_8:
+   nop                                       @ 1cy
+.L_delay_7:
+   nop                                       @ 1cy
+.L_delay_6:
+   nop                                       @ 1cy
+.L_delay_5:
+   bx    lr                                  @ 2cy
+
+
+.L_main_loop:
+@ --> 31cy
+   @ data bus direction: read
+   str   r2, [r4, #SIO_GPIO_OE_IN_OFFSET]    @ 1cy
+
+@ -------------------------------------------------------------------------
+@ end of clock low phase
+@ -------------------------------------------------------------------------
+
+   @ r3 = 65C02 CLK, r4 = SIO_BASE
+   str   r3, [r4, #SIO_GPIO_OUT_SET_OFFSET]  @ 1cy
 
 @ =========================================================================
-@ less critical parts: write
+@ clock high phase starts here
 @ =========================================================================
 
+   @ r5 = memptr -> RAM
+   ldr   r5, ramstart                        @ 2cy
+
+   @ CLK: pin 26 -> R/W: pin 25
+   @ also make sure r6 != 0
+   lsrs  r7, r3, #1                          @ 1cy
+
+   @ r0 = GPIO (without data bus), r1 = data bus
+   ldr   r0, [r4, #SIO_GPIO_IN_OFFSET]       @ 1cy
+   uxth  r1, r0                              @ 1cy
+   @ marker for no fifo
+   mov   r8, r10                             @ 1cy
+
+   @ mask 65C02 R/W
+   ands  r7, r0                              @ 1cy
+   beq   .L_65c02_writing                    @ 1cy --> 8cy
+                                             @ --> 7cy
+
+@ =========================================================================
+@ handling memory read cases critical path
+@ =========================================================================
+@ --> 7cy
+.L_65c02_reading:
+   cmp   r1, r11  @ #0xDF00                  @ 1cy
+   bcc   .L_read_l_df00                      @ 1cy --> 10cy
+   cmp   r1, r12  @ #0xE000                  @ 1cy
+   bcc   .L_read_l_e000                      @ 1cy --> 12cy
 @ -------------------------------------------------------------------------
-@ testing addresses
+@ switch memory pointer to ROM bank pointer
 @ -------------------------------------------------------------------------
-@ --> 16cy
-.L_no_bank:
-   @ coming in from cmp #0xDF00
-   bcc   .L_write_l_df00                     @ 1cy --> 18cy
-   delay 3                                   @ 3cy
-   adds  r6, #FIFO_TRIGGER_BOUNDRY_WRITE     @ 1cy
-   cmp   r1, r6   @ #0xDF78                  @ 1cy
-   bcc   .L_write_mark_fifo                  @ 1cy --> 24cy
-   b     .L_write_to_ram                     @ 2cy --> 25cy
+   ldr   r5, romptr                          @ 2cy
+   b     .L_dataoutput                       @ 2cy --> 15cy
+.L_read_l_e000:
+   @ --> 12cy
+   cmp   r1, r9   @ #0xDF0D                  @ 1cy
+   bcs   .L_dataoutput                       @ 1cy --> 15cy
+                                             @ --> 14cy
 
 @ -------------------------------------------------------------------------
-@ write is in $D000-$DEFF: do nothing
-@ -------------------------------------------------------------------------
-@ --> 18cy
-.L_write_l_df00:
-   delay 8                                   @ 8cy
-   b     .L_end_of_high_at_28cy              @ 2cy --> 28cy
-
-@ -------------------------------------------------------------------------
-@ write is in $0000-$CFFF: write to ram after respecting timing
+@ at the entry of high phase, r6 marks, if multicore fifo is used:
+@ r6=0 use fifo, r6!=0 no fifo, unless explicitly cleared r6 is never 0
 @ -------------------------------------------------------------------------
 @ --> 14cy
-.L_write_l_d000:
-   delay 9                                   @ 9cy
-   b     .L_write_to_ram                     @ 2cy --> 25cy
+   mov   r8, r11
+   @movs  r6, #0                              @ 1cy
+                                             @ --> 14cy
 
+@ -------------------------------------------------------------------------
+@ get from RAM/ROM to data bus
+@ -------------------------------------------------------------------------
+@ assumption: r0 = GPIOs
+@ assumption: r1 = address bus
+@ assumption: r2 = 65C02 data bus mask
+@ assumption: r4 = SIO_BASE
+@ assumption: r5 = memory pointer
+@ using r7
+@ --> 15cy
+.L_dataoutput:
+
+   @ data bus direction: write -> SET
+   str   r2, [r4, #SIO_GPIO_OE_OUT_OFFSET]   @ 1cy
+
+   @ remove data bus data from GPIO shadow
+   bics  r0, r0, r2   @ r0 = r0 & ~r2        @ 1cy
+
+   @ get data from memory
+   ldrb  r7, [r5, r1]                        @ 1cy
+
+   str   r2, [r4, #SIO_GPIO_OUT_CLR_OFFSET]  @ 1cy
+
+   @ combine with GPIO shadow
+   lsls  r7, r7, #16                         @ 1cy
+   orrs  r0, r0, r7                          @ 1cy
+#if 0
+   str   r0, [r4, #SIO_GPIO_OUT_OFFSET]      @ 1cy
+#else
+   str   r0, [r4, #SIO_GPIO_OUT_SET_OFFSET]  @ 1cy
+                                             @ --> 22cy
+#endif
+
+   delay 9                                   @ 8cy
+   b     .L_clock_high_done                  @ 2cy --> 32cy
 
 @ =========================================================================
 @ less critical parts: read
@@ -166,339 +351,283 @@ bus_run_asm:
 @ -------------------------------------------------------------------------
 @ check if read is within external I/O ranges
 @ -------------------------------------------------------------------------
-@ --> 15cy
+@ --> 10cy
 .L_read_l_df00:
    cmp   r1, r10  @ #0xD000                  @ 1cy
-   bcs   .L_read_g_d000                      @ 1cy --> 18cy
+   bcs   .L_read_g_d000                      @ 1cy --> 13cy
    cmp   r1, #0x0004                         @ 1cy
-   bcs   .L_dataoutput                       @ 1cy --> 20cy
-                                             @ --> 19cy
-   b     .L_read_l_0004                      @ 2cy --> 21cy
+   bcs   .L_dataoutput                       @ 1cy --> 15cy
+                                             @ --> 16cy
+   b     .L_read_l_0004                      @ 2cy --> 18cy
 
-@ --> 18cy
+@ --> 13cy
 .L_read_g_d000:
-   delay 3
-@ --> 21cy
+   delay 5                                   @ 5cy
+@ --> 18cy
 .L_read_l_0004:
-   delay 5
-   b     .L_end_of_high_at_28cy
+   delay 12                                  @ 12cy
+   b     .L_clock_high_done                  @ 2cy --> 32cy
+
+@ =========================================================================
+@ less critical parts: write
+@ =========================================================================
 
 @ -------------------------------------------------------------------------
-@ switch memory pointer to ROM bank pointer
+@ testing addresses
 @ -------------------------------------------------------------------------
-@ --> 17cy
-.L_read_g_e000:
-   mov   r5, r9                              @ 1cy
-   b     .L_dataoutput                       @ --> 20cy
+@ --> 14cy
+.L_no_bank:
+   @ coming in from cmp #0xDF00
+   bcc   .L_write_l_df00                     @ 1cy --> 16cy
+   delay 6                                   @ 8cy
+
+   @ setup for later compare to #0xDF78
+   mov   r6, r11
+   adds  r6, #FIFO_TRIGGER_BOUNDRY_WRITE
+
+   @ re-read GPIOs @ 23cy
+   ldr   r0, [r4, #SIO_GPIO_IN_OFFSET]       @ 1cy
+   lsrs  r7, r0, #16                         @ 1cy
+   uxtb  r7, r7                              @ 1cy
+
+   cmp   r1, r6   @ #0xDF78                  @ 1cy
+   bcc   .L_write_mark_fifo                  @ 1cy --> 29cy
+   b     .L_write_to_ram                     @ 2cy --> 30cy
+
+@ -------------------------------------------------------------------------
+@ write is in $D000-$DEFF: do nothing
+@ -------------------------------------------------------------------------
+@ --> 18cy
+.L_write_l_df00:
+   delay 10                                  @ 10cy
+   b     .L_clock_high_done                  @ 2cy --> 32cy
+
+@ -------------------------------------------------------------------------
+@ write is in $0000-$CFFF: write to ram after respecting timing
+@ -------------------------------------------------------------------------
+@ --> 12cy
+.L_write_l_d000:
+   delay 16                                  @ 16cy
+   b     .L_write_to_ram                     @ 2cy --> 30cy
+
+@ =========================================================================
+@ handling memory write cases critical path
+@ =========================================================================
+@ --> 9cy
+.L_65c02_writing:
+   @ TODO: comment and adjust timing
+   cmp   r1, r10  @ #0xD000                  @ 1cy
+   bcc   .L_write_l_d000                     @ 1cy --> 12cy
+   cmp   r1, r11  @ #0xDF00                  @ 1cy
+   bne   .L_no_bank                          @ 1cy --> 14cy
+                                             @ --> 13cy
+
+@ -------------------------------------------------------------------------
+@ set bank
+@ -------------------------------------------------------------------------
+@ assumption: r0 = GPIO data
+@ on leave: r7 = databus
+@ --> 13cy
+   delay 6
+
+   @ re-read GPIOs @ 19cy
+   ldr   r0, [r4, #SIO_GPIO_IN_OFFSET]       @ 1cy
+   lsrs  r7, r0, #16                         @ 1cy
+   uxtb  r7, r7                              @ 1cy
+
+   @ check for bank overflow
+   cmp   r7, #NUMBER_OF_BANKS                @ 1cy
+   @ skip instruction if okay
+   bcc   .L_bank_valid                       @ 1cy
+   @ overflow -> reset to first rom bank
+   movs  r7, #1                              @ 1cy
+.L_bank_valid:
+   @ 0x2000 * bank number
+   lsls  r6, r7, #13                         @ 1cy
+   @ add to start aka ramptr
+   adds  r6, r5, r6                          @ 1cy
+   @ write to variable
+   strx  r6, romptr                          @ 2cy
+                                             @ --> 29cy
+
+@ -------------------------------------------------------------------------
+@ at the entry of high phase, r6 marks, if multicore fifo is used:
+@ r6=0 use fifo, r6!=0 no fifo, unless explicitly cleared r6 is never 0
+@ -------------------------------------------------------------------------
+@ --> 29cy
+.L_write_mark_fifo:
+   mov   r8, r11
+   @movs  r6, #0                              @ 1cy
+                                             @ --> 30cy
+
+@ -------------------------------------------------------------------------
+@ write data to RAM
+@ -------------------------------------------------------------------------
+@ assumption: r1 = address bus
+@ assumption: r5 = memory pointer RAM
+@ assumption: r7 = data
+@ --> 30cy
+.L_write_to_ram:
+   strb  r7, [r5, r1]                        @ 2cy
+                                             @ --> 32cy
+
+@ -------------------------------------------------------------------------
+@ end of clock high phase
+@ -------------------------------------------------------------------------
+@ --> 32cy
+.L_clock_high_done:
+
+   @ r3 = 65C02 CLK, r4 = SIO_BASE
+   str   r3, [r4, #SIO_GPIO_OUT_CLR_OFFSET]  @ 1cy
+
+@ =========================================================================
+@ clock low phase starts here
+@ =========================================================================
+@ assumption: r0 = GPIO data for logging
+@ assumption: r3 = 65C02 CLK mask
+@ assumption: r6 = 0 --> trigger fifo
+
+   @ prepare RDY mask for clock high phase
+   lsls  r7, r3, #1                          @ 1cy
+   ands  r7, r0                              @ 1cy
+   beq   .L_no_rdy                           @ 1cy --> 4cy
+
+   @ second: check if something needs to be send to other core
+   cmp   r8, r11                             @ 1cy
+   bne   .L_no_multicore_fifo                @ 1cy --> 6cy
+
+@ -------------------------------------------------------------------------
+@ Send GPIO state via FIFO
+@ -------------------------------------------------------------------------
+@ assumption: r0 = GPIO data for logging
+@ assumption: r4 = SIO_BASE
+@ using: r6
+@ using: r7
+@ --> 5cy
+
+   movs  r7, #SIO_FIFO_ST_RDY_BITS           @ 1cy
+   ldr   r6, [r4, #SIO_FIFO_ST_OFFSET]       @ 2cy
+   ands  r6, r7                              @ 1cy
+   @ timing error here
+   @ in case of a full fifo, 65c02 cycle will take extra RP2040 cycles
+   @ as this should not happen (but could), this must be accepted
+   bne   .L_multicore_overflow               @ 1cy --> 11cy
+   str   r0, [r4, #SIO_FIFO_WR_OFFSET]       @ 2cy
+                                             @ --> 12cy
+
+@ -------------------------------------------------------------------------
+@ cycle counter and logging
+@ -------------------------------------------------------------------------
+@ assumption: r0 = bus/GPIO data
+@ assumption: r3 = clock mask
+@ using: r5 (will be reset at start of next loop, this is at the end)
+@ using: r6
+@ using: r7
+@ --> 12cy
+.L_multicore_fifo_done:
+
+   @ increase cycle counter
+   ldr   r7, cycle_counter                   @ 2cy
+   @ move bits up to discard bits and get them down again
+   @ --> and #0x00000FFF (4096 entries)
+   lsls  r5, r7, #20                         @ 1cy
+   @ move back and align index to 32bit addressing
+   lsrs  r5, r5, #18                         @ 1cy
+   ldr   r6, buslog                          @ 2cy
+   str   r0, [r6, r5]                        @ 2cy
+   adds  r7, #1                              @ 1cy
+   strx  r7, cycle_counter                   @ 2cy
+
+@ -------------------------------------------------------------------------
+@ wait some extra cycles
+@ -------------------------------------------------------------------------
+@ --> 23cy
+.L_skip_logging:
+   @delay 2                                   @ 2cy
+
+   @ since the 65C02 databus mask might have been used as a temporary
+   @ register, make sure that it is restored for the next loop
+   @ set constant: GPIO data bus mask (0x00FF0000)
+   @movs  r2, #0xFF                           @ 1cy
+   @lsls  r2, r2, #16                         @ 1cy
+
+
+.L_low_done:
+#if TEST_CODE
+   bkpt  0x22
+   bkpt  0x23
+   bkpt  0x24
+   bkpt  0x29
+   bkpt  0x2a
+   bkpt  0x2b
+   bkpt  0x2c
+   bkpt  0x1f
+   ldr   r7, saved_stack
+   mov   sp, r7
+   bkpt  0x10  @disable tracing output
+   pop   {r0, r1, r2, r3, r4}
+   mov   r8,  r0
+   mov   r9,  r1
+   mov   r10, r2
+   mov   r11, r3
+   mov   r12, r4
+   pop   {r0, r1, r2, r3, r4, r5, r6, r7, pc}
+#else
+   b     .L_main_loop                        @ 2cy --> 29cy
+#endif
 
 @ =========================================================================
 @ less critical parts: post process
 @ =========================================================================
-@ --> 2cy
-.L_no_rdy:
-   delay 20                                  @ 20cy
-   b     .L_end_of_low_at_24cy               @ 2cy --> 24cy
-
 @ --> 4cy
+.L_no_rdy:
+   delay 18                         @ 18cy
+   b     .L_skip_logging                     @ 2cy --> 24cy
+
+@ --> 6cy
 .L_no_multicore_fifo:
    delay 4                                   @ 4cy
-   b     .L_multicore_fifo_done              @ 2cy --> 10cy
+   b     .L_multicore_fifo_done              @ 2cy --> 12cy
 
 @ -------------------------------------------------------------------------
 @ handling FIFO overflow
 @ since the is a loop waiting for a place in the fifo, counting cycles does
 @ make sense here - also bit 31 is set as an indication
 @ -------------------------------------------------------------------------
-@ assumption: r0 contains GPIO data
-@ assumption: r3 contains SIO_BASE
-@ using: r5 for error marked bus data
+@ assumption: r0 = GPIO data
+@ assumption: r3 = 65C02 CLK mask
+@ assumption: r4 = SIO_BASE
+@ assumption: r7 = SIO_FIFO_ST_RDY_BITS
 @ using: r6
-@ using: r7
 .L_multicore_overflow:
-   lsls  r5, r4, #6
-   orrs  r5, r0
-   lsrs  r7, r4, #24
+   lsls  r6, r3, #6
+   orrs  r0, r6
+   @movs  r7, #SIO_FIFO_ST_RDY_BITS           @ 1cy
 .L_multicore_wait:
-   ldr   r6, [r3, #SIO_FIFO_ST_OFFSET]
-   ands  r7, r6
-   bne   .L_multicore_wait
-   str   r5, [r3, #SIO_FIFO_WR_OFFSET]
+   ldr   r6, [r4, #SIO_FIFO_ST_OFFSET]
+   ands  r6, r7
+   beq   .L_multicore_wait
+   str   r0, [r4, #SIO_FIFO_WR_OFFSET]
    b     .L_multicore_fifo_done
 
 @ =========================================================================
-@ time critical path starts here
+@ exported variables
 @ =========================================================================
 
-@ -------------------------------------------------------------------------
-@ loops from bottom to here
-@ -------------------------------------------------------------------------
-@ --> 30cy
-.L_main_loop:
-
-   @ prepare RDY mask for clock high phase
-   lsls  r7, r4, #1                          @ 1cy
-   ands  r7, r0                              @ 1cy
-                                             @ --> 32cy
-
-@ -------------------------------------------------------------------------
-@ end of clock low phase
-@ -------------------------------------------------------------------------
-
-   @ r4 = 65C02 CLK, r3 = SIO_BASE
-   str   r4, [r3, #SIO_GPIO_OUT_CLR_OFFSET]  @ 1cy
-
-@ =========================================================================
-@ high clock phase starts here
-@ =========================================================================
-@ r6 should be 0 if GPIOs should go into FIFO, not 0 otherwise
-
-   @ first: check, if RDY is set
-   @ if not, nothing needs to be done here...
-
-   @ CLK is pin 25 (0x02000000), RDY is pin 26 (0x04000000)
-#if BUS_CONFIG_mask_rdy != (BUS_CONFIG_mask_clock << 1)
-#error BUS_CONFIG_mask_rdy/BUS_CONFIG_mask_clock are not as expected
-#endif
-   @ these two are run before the clock goes low
-   @ there were two cycles, there would have been wasted otherwise...
-   @lsls  r7, r4, #1
-   @ands  r7, r0
-   beq   .L_no_rdy                           @ 1cy --> 2cy
-
-   @ second: check if something needs to be send to other core
-   cmp   r6, #0                              @ 1cy
-   bne   .L_no_multicore_fifo                @ 1cy --> 4cy
-
-@ -------------------------------------------------------------------------
-@ Send GPIO state via FIFO
-@ -------------------------------------------------------------------------
-@ assumption: r0 contains GPIO data
-@ assumption: r3 contains SIO_BASE
-@ using: r6
-@ using: r7
-@ --> 3cy
-
-   @ldr   r7, =SIO_FIFO_ST_RDY_BITS
-   @ we need to speed up the instruction above
-   @ since SIO_FIFO_ST_RDY_BITS = 0x00000002
-   @ r4 = 0x02000000
-   @ sanity check below
-#if SIO_FIFO_ST_RDY_BITS != (BUS_CONFIG_mask_clock >> 24)
-#error SIO_FIFO_ST_RDY_BITS/BUS_CONFIG_mask_clock are not as expected
-#endif
-   lsrs  r7, r4, #24                         @ 1cy
-   ldr   r6, [r3, #SIO_FIFO_ST_OFFSET]       @ 2cy
-   ands  r7, r6                              @ 1cy
-   @ timing error here
-   @ in case of a full fifo, 65c02 cycle will take extra RP2040 cycles
-   @ as this should not happen (but could), this must be accepted
-   beq   .L_multicore_overflow               @ 1cy --> 8cy
-   str   r0, [r3, #SIO_FIFO_WR_OFFSET]       @ 2cy
-
-@ -------------------------------------------------------------------------
-@ Cycle counter and logging
-@ -------------------------------------------------------------------------
-@ assumption: r0 contains bus data
-@ assumption: r4 contains clock mask
-@ assumption: r8 contains cycle counter
-@ using: r5
-@ using: r7
-@ --> 10cy
-.L_multicore_fifo_done:
-
-   movs  r7, #1                              @ 1cy
-   @ high register form
-   add   r8, r7                              @ 1cy
-   mov   r7, r8                              @ 1cy
-   @ store cycle counter for C
-   ldr   r5, =cycle_counter                  @ 2cy
-   str   r7, [r5]                            @ 2cy
-   @ move bits up to discard bits and get them down again
-   @ --> and #0x00000FFF (4096 entries)
-   lsls  r7, r7, #20                         @ 1cy
-   lsrs  r7, r7, #20                         @ 1cy
-   @ align index to 32bit addressing
-   lsls  r7, r7, #2                          @ 1cy
-   ldr   r5, =buslog_states                  @ 2cy
-   str   r0, [r5, r7]                        @ 2cy
-                                             @ --> 24cy
-
-@ -------------------------------------------------------------------------
-@ here are the remaining cycles to spare
-@ -------------------------------------------------------------------------
-@ --> 24cy
-.L_end_of_low_at_24cy:
-   delay 3                                   @ 3cy
-                                             @ --> 27cy
-
-@ -------------------------------------------------------------------------
-@ this is where the branch back to start of loop is going
-@ -------------------------------------------------------------------------
-@ --> 27cy
-.L_loop_entry:
-   @ r9 = romptr
-   ldr   r5, romptr                          @ 2cy
-   mov   r9, r5                              @ 1cy
-
-   @ r5 = memptr -> RAM
-   ldr   r5, =ram                            @ 2cy
-                                             @ --> 32cy
-
-@ -------------------------------------------------------------------------
-@ end of clock low phase
-@ -------------------------------------------------------------------------
-
-   @ r4 = 65C02 CLK, r3 = SIO_BASE
-   str   r4, [r3, #SIO_GPIO_OUT_SET_OFFSET]  @ 1cy
-
-@ -------------------------------------------------------------------------
-@ Start of clock high phase
-@ RP2040 cycle counting starts now
-@ -------------------------------------------------------------------------
-
-   @ r0 = 0x00FF0000
-   movs  r7, #0xFF                           @ 1cy
-   lsls  r7, r7, #16                         @ 1cy
-   @ data bus direction: read -> CLR
-   str   r7, [r3, #SIO_GPIO_OE_CLR_OFFSET]   @ 1cy
-
-   @ CLK: pin 26 -> R/W: pin 25
-   lsrs  r7, r4, #1                          @ 1cy
-
-   @ r6: 0xDF00 (for later modification of end of internal I/O)
-   mov   r6, r11                             @ 1cy
-
-   @ get GPIOs (must not occur before 40ns (6cy) after clock high,
-   @            then data bus write will be also read)
-   ldr   r0, [r3, #SIO_GPIO_IN_OFFSET]       @ 1cy
-
-   @ also prepare r1 = address word and r2 = data byte
-   uxth  r1, r0                              @ 1cy
-   lsrs  r2, r0, #16                         @ 1cy
-   uxtb  r2, r2                              @ 1cy
-                                             @ --> 9cy
-
-   @ mask 65C02 R/W
-   ands  r7, r0                              @ 1cy
-   bne   .L_65c02_reading                    @ 1cy --> 12cy
-                                             @ --> 11cy
-
-@ =========================================================================
-@ handling memory write cases
-@ =========================================================================
-@ --> 11cy
-   cmp   r1, r10  @ #0xD000                  @ 1cy
-   bcc   .L_write_l_d000                     @ 1cy --> 14cy
-   cmp   r1, r11  @ #0xDF00                  @ 1cy
-   bne   .L_no_bank                          @ 1cy --> 16cy
-
-@ -------------------------------------------------------------------------
-@ set bank
-@ -------------------------------------------------------------------------
-@ assumption: r0 contains GPIO data
-@ assumption: r2 contains data
-@ using r6, r7
-@ --> 15cy
-
-   @ convert index to 32bit addressing
-   lsls  r7, r2, #2                          @ 1cy
-
-   @ get from list of pointers
-   ldr   r6, =bankptrs                       @ 2cy
-   ldr   r7, [r7, r6]                        @ 2cy
-
-   @ write to variable
-   ldr   r6, =romptr                         @ 2cy
-   str   r7, [r6]                            @ 2cy
-                                             @ --> 24cy
-
-@ -------------------------------------------------------------------------
-@ at the entry of high phase, r6 marks, if multicore fifo is used:
-@ r6=0 use fifo, r6!=0 no fifo, unless explicitly cleared r6 is never 0
-@ -------------------------------------------------------------------------
-@ --> 24cy
-.L_write_mark_fifo:
-   movs  r6, #0                              @ 1cy
-                                             @ --> 25cy
-
-@ -------------------------------------------------------------------------
-@ write data to RAM
-@ -------------------------------------------------------------------------
-@ assumption: r1 contains address bus
-@ assumption: r2 contains data
-@ assumption: r5 contains memory pointer (RAM/ROM)
-@ --> 25cy
-.L_write_to_ram:
-   strb  r2, [r5, r1]                        @ 1cy
-   b     .L_end_of_high_at_28cy              @ 2cy --> 28cy
-
-
-@ =========================================================================
-@ handling memory read cases
-@ =========================================================================
-
-@ -------------------------------------------------------------------------
-@ read memory critical path
-@ -------------------------------------------------------------------------
-@ --> 12cy
-.L_65c02_reading:
-   cmp   r1, r11  @ #0xDF00                  @ 1cy
-   bcc   .L_read_l_df00                      @ 1cy --> 15cy
-
-   cmp   r1, r12  @ #0xE000                  @ 1cy
-   bcs   .L_read_g_e000                      @ 1cy --> 17cy
-
-   adds  r6, #FIFO_TRIGGER_BOUNDRY_READ      @ 1cy
-   cmp   r1, r6   @ #0xDF0D                  @ 1cy
-   bcs   .L_dataoutput                       @ 1cy --> 20cy
-                                             @ --> 19cy
-
-@ -------------------------------------------------------------------------
-@ at the entry of high phase, r6 marks, if multicore fifo is used:
-@ r6=0 use fifo, r6!=0 no fifo, unless explicitly cleared r6 is never 0
-@ -------------------------------------------------------------------------
-@ --> 19cy
-   movs  r6, #0                              @ 1cy
-                                             @ --> 20cy
-
-@ -------------------------------------------------------------------------
-@ get from RAM/ROM to data bus
-@ -------------------------------------------------------------------------
-@ assumption: r1 contains address bus
-@ assumption: r3 contains SIO_BASE
-@ assumption: r5 contains memory pointer (RAM/ROM)
-@ using r7
-@ --> 20cy
-.L_dataoutput:
-
-   @ r7 = 0x00FF0000
-   movs  r7, #0xFF                           @ 1cy
-   lsls  r7, r7, #16                         @ 1cy
-
-   @ data bus direction: write -> SET
-   str   r7, [r3, #SIO_GPIO_OE_SET_OFFSET]   @ 1cy
-
-   @ remove data bus data from GPIO shadow
-   bics  r0, r0, r7   @ r0 = r0 & ~r7        @ 1cy
-
-   @ get data from memory
-   ldrb  r2, [r5, r1]                        @ 1cy
-
-   @ combine with GPIO shadow
-   lsls  r7, r2, #16                         @ 1cy
-   orrs  r0, r0, r7                          @ 1cy
-   str   r0, [r3, #SIO_GPIO_OUT_OFFSET]      @ 1cy
-                                             @ --> 28cy
-
-   @ this write should occur at least 20ns (3 cycles) before CLK goes
-   @ low having 33 cycles for each CLK phase, it means at cycle 30 or
-   @ earlier. we are at cycle (or ~35ns) 28 here.
-   @ "mission accomplished. congratulations!"
-   @    -- impossible mission
-
-@ --> 28cy
-.L_end_of_high_at_28cy:
-   b     .L_main_loop
-
+.balign 4
+.L_sp_base:
+   .word .L_sp_base
+cycle_counter:
+   .word 0x00000000
+ramstart:
+   .word 0x00c0ffee
 romptr:
-   .word 0xefbeadde
+   .word 0xdeadbeef
+buslog:
+   .word 0x00000000
+#if TEST_CODE
+saved_stack:
+   .word 0
+#endif
+
+@.L_sp_base = 0x2000024c

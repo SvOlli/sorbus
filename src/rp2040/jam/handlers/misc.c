@@ -101,7 +101,7 @@ static int64_t scratch_mem_action( __unused alarm_id_t id,
 void misc_reset()
 {
    // default bank is always first ROM bank
-   romptr = bankptrs[1];
+   romptr = &ram[0x2000];
    ram[MEM_ADDR_BANK] = 1;
    ram[MEM_ADDR_CPUID] = cpufeatures[cputype];
 

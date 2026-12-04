@@ -21,7 +21,6 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-
 // ids for the event queue
 #define BUSMSG_EVENT_RESET       (0x01000000)
 #define BUSMSG_RESET_START       (BUSMSG_EVENT_RESET |   0x0001)
@@ -80,7 +79,8 @@
 
 
 #define XRAMSW_DONE_BIT          (0x80)
-#define NUMBER_OF_BANKS          (sizeof(rom) >> 13) // ROMSIZE / 0x2000
+#define ROMS_SIZE                (FLASH_DRIVE_START_TXT-FLASH_KERNEL_START_TXT)
+#define NUMBER_OF_BANKS          (ROMS_SIZE >> 13) // ROMSIZE / 0x2000
 
 
 // main.c
@@ -91,19 +91,16 @@ extern const char *sorbus_version;
 #define SWITCH_CORES 0
 
 // core_bus.c
-void setup_bankptrs();
 // measure cycles per second and also use for logindex
 extern volatile uint32_t cycle_counter;         // this is also hard bound to buslog_states index
 
 
 // 64k of RAM and I/O cache
-extern uint8_t ram[0x10000];
+extern uint8_t *ram;
 // buffer for roms
-extern uint8_t rom[FLASH_DRIVE_START_TXT-FLASH_KERNEL_START_TXT];
+extern uint8_t *rom;
 // pointer into current ROM/RAM bank at $E000 (minus $E000 to compensate offset)
 extern const uint8_t *romptr;
-// list of possible values for romvec
-extern uint8_t *bankptrs[0x100];
 
 // core_io.c
 // exit 65c02 iohandler/console loop
@@ -130,7 +127,6 @@ typedef enum {
    DEBUG_INFO_SYSVECTORS,
    DEBUG_INFO_INTERNALDRIVE,
    DEBUG_INFO_TIMERS,
-   DEBUG_INFO_BUS_VARS,
    DEBUG_INFO_FIFO_INPUT,
    DEBUG_INFO_FIFO_OUTPUT
 } debug_info_t;

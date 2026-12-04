@@ -213,11 +213,11 @@ void fifo_irq_handler()
 
 uint8_t debug_peek( uint8_t bank, uint16_t addr )
 {
-   if( addr < 0xE000 )
+   if( bank > NUMBER_OF_BANKS )
    {
-      return ram[addr];
+      bank = 1;
    }
-   return bankptrs[bank][addr];
+   return ram[addr+(0x2000*bank)];
 }
 
 
@@ -278,9 +278,6 @@ const char *debug_get_info( debug_info_t page )
          used += info_timers( &buffer[0], sizeof(buffer)-1 );
          used += snprintf( &buffer[used], sizeof(buffer)-1-used, "Watchdog: " );
          used += info_watchdog( &buffer[used], sizeof(buffer)-1-used );
-         break;
-      case DEBUG_INFO_BUS_VARS:
-         info_bus_vars( &buffer[0], sizeof(buffer)-1 );
          break;
       case DEBUG_INFO_FIFO_INPUT:
          fifo256_debug( &buffer[0], sizeof(buffer)-1, &uart_in_queue, true );
@@ -479,7 +476,7 @@ static inline void console_rp2040()
       move( 11, 2 );
       addstr( "!)Dump Backtrace, @)CPUdetect Backtrace, X-Modem U)pload" );
       move( 12, 2 );
-      addstr( "?)System Info, Cy)clecount, #)Banks Debug" );
+      addstr( "?)System Info, Cy)clecount" );
       move( 14, 2 );
       addstr( "C)ontinue, R)eset ? " );
 
@@ -501,12 +498,6 @@ static inline void console_rp2040()
                debug_raw_backtrace();
                getch();
             }
-            break;
-         case '#':
-            mcurses_titlebox( false, MC_TEXT_CENTER, MC_TEXT_CENTER,
-                              "Bank Pointers",
-                              debug_get_info( DEBUG_INFO_BUS_VARS ) );
-            getch();
             break;
          case '?':
             mcurses_titlebox( false, MC_TEXT_CENTER, MC_TEXT_CENTER,
