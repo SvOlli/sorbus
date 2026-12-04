@@ -22,3 +22,5 @@ add_executable(thumb_simulator
    thumb-sim/library/simulator.cpp
    )
 target_link_libraries(thumb_simulator PRIVATE thumb_sim)
+#target_compile_definitions(thumb_simulator PRIVATE -DDEBUG_ENABLED=DEBUG_ENABLED)
+#target_compile_definitions(thumb_sim PRIVATE -DDEBUG_ENABLED=DEBUG_ENABLED)

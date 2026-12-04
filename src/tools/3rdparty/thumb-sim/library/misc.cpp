@@ -37,9 +37,40 @@ int Execute::bkpt(uint32_t im)
 
     DEBUG_CMD(DEBUG_MEMORY, mem->dump());
 
-    stats->print();
-    printf("Hit breakpoint with value %" PRIu32 ". Terminating...\n", im);
-    exit(im);
+    switch (im)
+    {
+        case 0x20:
+        case 0x21:
+        case 0x22:
+        case 0x23:
+        case 0x24:
+        case 0x25:
+        case 0x26:
+        case 0x27:
+        case 0x28:
+        case 0x29:
+        case 0x2a:
+        case 0x2b:
+        case 0x2c:
+        case 0x2d:
+        case 0x2e:
+        case 0x2f:
+            regFile->print(im & 0xF);
+            break;
+        case 0x1f:
+            printf("\n");
+            break;
+        case 0x10:
+        case 0x11:
+            verbose = im & 1;
+            break;
+        default:
+            stats->print();
+            printf("Hit breakpoint with value %" PRIu32 ". Terminating...\n", im);
+            exit(im);
+        break;
+    }
+    return 0;
 }
 
 int Execute::nop()
@@ -68,8 +99,8 @@ int Execute::cps(uint32_t drm)
 {
     char c = static_cast<char>(drm & 0xFF);
 
-    putchar(c);
-    fflush(stdout);
+    putc(c, output);
+    fflush(output);
 
     DEBUG_CMD(DEBUG_EXECUTE, printf(" CPS\n"));
     return 0;

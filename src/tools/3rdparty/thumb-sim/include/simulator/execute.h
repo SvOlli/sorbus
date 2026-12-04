@@ -68,6 +68,7 @@ public:
     int run();
 
     bool isStalled();
+    bool isVerbose() { return verbose; }
 
     static std::string execStateToStr(ExecuteState state);
 
@@ -268,6 +269,9 @@ private:
     Fetch *fetch{ nullptr };
     Memory *mem{ nullptr };
     Statistics *stats{ nullptr };
+
+    bool verbose;
+    FILE *output;
 };
 
 #endif /* _EXECUTE_H_ */

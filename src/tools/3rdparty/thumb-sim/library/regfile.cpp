@@ -231,6 +231,11 @@ std::string RegFile::regToStr(Reg reg)
     }
 }
 
+void RegFile::print(uint32_t reg)
+{
+   printf("r%d:%08x ", reg, regs[reg] );
+}
+
 void RegFile::print(Reg reg)
 {
     std::string prefix = "    ";

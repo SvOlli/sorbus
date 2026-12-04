@@ -88,6 +88,7 @@ public:
     Reg getActiveSp();
 
     void print();
+    void print(uint32_t reg);
     void print(Reg reg);
     static std::string regToStr(Reg reg);
 

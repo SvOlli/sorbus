@@ -44,6 +44,7 @@ Processor::Processor(uint32_t memSizeWordsIn, uint32_t memAccessWidthWordsIn)
     fetch = new Fetch(mem, regFile, stats);
     decode = new Decode(fetch, regFile);
     execute = new Execute(fetch, decode, regFile, mem, stats);
+    verbose = 1;
 
     /* Add system configuration statistics */
     stats->setMemSizeWords(mem->getMemSizeWords());
@@ -70,6 +71,24 @@ int Processor::simulateCycle()
 
     mem->run();
 
+    switch( verbose )
+    {
+        case 0:
+            break;
+        case 1:
+            if( !execute->isVerbose() )
+            {
+               break;
+            }
+            // fall through
+        default:
+            for( uint32_t r = 0; r < 16; ++r )
+            {
+                regFile->print(r);
+            }
+            decode->printDisassembly();
+            break;
+    }
     DEBUG_CMD(DEBUG_REGFILE, regFile->print());
 
     return 0;

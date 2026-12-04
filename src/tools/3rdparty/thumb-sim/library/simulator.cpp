@@ -39,15 +39,17 @@ public:
     char *bin{ nullptr };
     uint32_t memSizeWords{ MEM_SIZE_WORDS };
     uint32_t memAccessWidthWords{ MEM_ACCESS_WIDTH_WORDS };
+    bool verbose{ false };
 
     static constexpr const char *HELP_MSG =
         "Thumb timing simulator.\n"
         "\n"
-        "USAGE: %s -b <file> [-m <val> | -w <val> | -h]\n"
+        "USAGE: %s -b <file> [-m <val> | -w <val> | -v | -h]\n"
         "\n"
         "  -m    Memory size (words). Default: %" PRIu32 "\n"
         "  -w    Memory access width (words). Default: %" PRIu32 "\n"
         "  -b    Program binary file\n"
+        "  -v    Verbose\n"
         "  -h    Prints this help message\n";
 };
 
@@ -76,7 +78,13 @@ int Simulator::run(char *programBinFile,
 
     do
     {
-        DEBUG_CMD(DEBUG_ALL, printf("== cycle %" PRIu32 " ==\n", cycle++));
+        DEBUG_CMD(DEBUG_ALL, printf("== cycle %" PRIu32 " ==\n", cycle));
+#if 0
+        if( ++cycle > 0x1000)
+        {
+            break;
+        }
+#endif
     } while (proc->simulateCycle() == 0);
 
     delete proc;
@@ -154,6 +162,10 @@ int main(int argc, char **argv)
                 return 1;
             }
             args.bin = argv[i];
+        }
+        else if (strcmp(argv[i], "-v") == 0)
+        {
+            args.verbose = true;
         }
         else
         {

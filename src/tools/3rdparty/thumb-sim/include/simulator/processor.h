@@ -41,6 +41,7 @@ public:
 
     int simulateCycle();
     int reset(char *programBinFile);
+    void setVerbose( uint32_t level ) { verbose = level; }
 
 private:
     Statistics *stats;
@@ -49,6 +50,7 @@ private:
     Fetch *fetch;
     Decode *decode;
     Execute *execute;
+    uint32_t verbose;
 };
 
 #endif /* _PROCESSOR_H_ */

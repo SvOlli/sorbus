@@ -38,6 +38,15 @@ Decode::Decode(Fetch *fetchInit, RegFile *regFileInit) :
 {
 }
 
+Decode::~Decode()
+{
+   if (decodedInst != nullptr)
+   {
+       delete decodedInst;
+       decodedInst = nullptr;
+   }
+}
+
 uint32_t Decode::getCorrectedFetchAddress()
 {
     uint32_t pc;
@@ -1719,11 +1728,11 @@ void DecodedInst::printDisassembly()
             break;
 
         case DecodedOperation::ADD1:
-            printf("adds %s, %s, #%" PRIu32 "\n", rd.c_str(), rn.c_str(), im);
+            printf("adds %s, %s, #0x%" PRIx32 "\n", rd.c_str(), rn.c_str(), im);
             break;
 
         case DecodedOperation::ADD2:
-            printf("adds %s, #%" PRIu32 "\n", rdn.c_str(), im);
+            printf("adds %s, #0x%" PRIx32 "\n", rdn.c_str(), im);
             break;
 
         case DecodedOperation::ADD3:
@@ -1735,15 +1744,15 @@ void DecodedInst::printDisassembly()
             break;
 
         case DecodedOperation::ADD5:
-            printf("add %s, %s, #%" PRIu32 "\n", rd.c_str(), rm.c_str(), im);
+            printf("add %s, %s, #0x%" PRIx32 "\n", rd.c_str(), rm.c_str(), im);
             break;
 
         case DecodedOperation::ADD6:
-            printf("add %s, %s, #%" PRIu32 "\n", rd.c_str(), rm.c_str(), im);
+            printf("add %s, %s, #0x%" PRIx32 "\n", rd.c_str(), rm.c_str(), im);
             break;
 
         case DecodedOperation::ADD7:
-            printf("add %s, %s, #%" PRIu32 "\n", rd.c_str(), rm.c_str(), im);
+            printf("add %s, %s, #0x%" PRIx32 "\n", rd.c_str(), rm.c_str(), im);
             break;
 
         case DecodedOperation::AND:
@@ -1751,7 +1760,7 @@ void DecodedInst::printDisassembly()
             break;
 
         case DecodedOperation::ASR1:
-            printf("asrs %s, %s, #%" PRIu32 "\n", rd.c_str(), rm.c_str(), im);
+            printf("asrs %s, %s, #0x%" PRIx32 "\n", rd.c_str(), rm.c_str(), im);
             break;
 
         case DecodedOperation::ASR2:
@@ -1759,11 +1768,11 @@ void DecodedInst::printDisassembly()
             break;
 
         case DecodedOperation::B1:
-            printf("b%s #%" PRIu32 "\n", getConditionString(cond).c_str(), im);
+            printf("b%s #0x%" PRIx32 "\n", getConditionString(cond).c_str(), im);
             break;
 
         case DecodedOperation::B2:
-            printf("b #%" PRIu32 "\n", im);
+            printf("b #0x%" PRIx32 "\n", im);
             break;
 
         case DecodedOperation::BIC:
@@ -1791,7 +1800,7 @@ void DecodedInst::printDisassembly()
             break;
 
         case DecodedOperation::CMP1:
-            printf("cmp %s,#%" PRIu32 "\n", rn.c_str(), im);
+            printf("cmp %s,#0x%" PRIx32 "\n", rn.c_str(), im);
             break;
 
         case DecodedOperation::CMP2:
@@ -1835,7 +1844,7 @@ void DecodedInst::printDisassembly()
             break;
 
         case DecodedOperation::LDR1:
-            printf("ldr %s, [%s, #%" PRIu32 "]\n", rt.c_str(), rn.c_str(), im);
+            printf("ldr %s, [%s, #0x%" PRIx32 "]\n", rt.c_str(), rn.c_str(), im);
             break;
 
         case DecodedOperation::LDR2:
@@ -1843,16 +1852,16 @@ void DecodedInst::printDisassembly()
             break;
 
         case DecodedOperation::LDR3:
-            printf("ldr %s, [%s, #%" PRIu32 "]\n", rt.c_str(), rn.c_str(), im);
+            printf("ldr %s, [%s, #0x%" PRIx32 "]\n", rt.c_str(), rn.c_str(), im);
             break;
 
         case DecodedOperation::LDR4:
-            printf("ldr %s, [%s, #%" PRIu32 "]\n", rt.c_str(), rn.c_str(), im);
+            printf("ldr %s, [%s, #0x%" PRIx32 "]\n", rt.c_str(), rn.c_str(), im);
             break;
 
         case DecodedOperation::LDRB1:
             printf(
-                "ldrb %s, [%s, #%" PRIu32 "]\n", rt.c_str(), rn.c_str(), im);
+                "ldrb %s, [%s, #0x%" PRIx32 "]\n", rt.c_str(), rn.c_str(), im);
             break;
 
         case DecodedOperation::LDRB2:
@@ -1861,7 +1870,7 @@ void DecodedInst::printDisassembly()
 
         case DecodedOperation::LDRH1:
             printf(
-                "ldrh %s, [%s, #%" PRIu32 "]\n", rt.c_str(), rn.c_str(), im);
+                "ldrh %s, [%s, #0x%" PRIx32 "]\n", rt.c_str(), rn.c_str(), im);
             break;
 
         case DecodedOperation::LDRH2:
@@ -1877,7 +1886,7 @@ void DecodedInst::printDisassembly()
             break;
 
         case DecodedOperation::LSL1:
-            printf("lsls %s, %s, #%" PRIu32 "\n", rd.c_str(), rm.c_str(), im);
+            printf("lsls %s, %s, #0x%" PRIx32 "\n", rd.c_str(), rm.c_str(), im);
             break;
 
         case DecodedOperation::LSL2:
@@ -1885,7 +1894,7 @@ void DecodedInst::printDisassembly()
             break;
 
         case DecodedOperation::LSR1:
-            printf("lsrs %s, %s, #%" PRIu32 "\n", rd.c_str(), rm.c_str(), im);
+            printf("lsrs %s, %s, #0x%" PRIx32 "\n", rd.c_str(), rm.c_str(), im);
             break;
 
         case DecodedOperation::LSR2:
@@ -1893,7 +1902,7 @@ void DecodedInst::printDisassembly()
             break;
 
         case DecodedOperation::MOV1:
-            printf("movs %s, #%" PRIu32 "\n", rd.c_str(), im);
+            printf("movs %s, #0x%" PRIx32 "\n", rd.c_str(), im);
             break;
 
         case DecodedOperation::MOV2:
@@ -2001,7 +2010,7 @@ void DecodedInst::printDisassembly()
             break;
 
         case DecodedOperation::STR1:
-            printf("str %s, [%s, #%" PRIu32 "]\n", rt.c_str(), rn.c_str(), im);
+            printf("str %s, [%s, #0x%" PRIx32 "]\n", rt.c_str(), rn.c_str(), im);
             break;
 
         case DecodedOperation::STR2:
@@ -2009,12 +2018,12 @@ void DecodedInst::printDisassembly()
             break;
 
         case DecodedOperation::STR3:
-            printf("str %s, [%s, #%" PRIu32 "]\n", rt.c_str(), rn.c_str(), im);
+            printf("str %s, [%s, #0x%" PRIx32 "]\n", rt.c_str(), rn.c_str(), im);
             break;
 
         case DecodedOperation::STRB1:
             printf(
-                "strb %s, [%s, #%" PRIu32 "]\n", rt.c_str(), rn.c_str(), im);
+                "strb %s, [%s, #0x%" PRIx32 "]\n", rt.c_str(), rn.c_str(), im);
             break;
 
         case DecodedOperation::STRB2:
@@ -2023,7 +2032,7 @@ void DecodedInst::printDisassembly()
 
         case DecodedOperation::STRH1:
             printf(
-                "strh %s, [%s, #%" PRIu32 "]\n", rt.c_str(), rn.c_str(), im);
+                "strh %s, [%s, #0x%" PRIx32 "]\n", rt.c_str(), rn.c_str(), im);
             break;
 
         case DecodedOperation::STRH2:
@@ -2031,11 +2040,11 @@ void DecodedInst::printDisassembly()
             break;
 
         case DecodedOperation::SUB1:
-            printf("subs %s, %s, #%" PRIu32 "\n", rd.c_str(), rn.c_str(), im);
+            printf("subs %s, %s, #0x%" PRIx32 "\n", rd.c_str(), rn.c_str(), im);
             break;
 
         case DecodedOperation::SUB2:
-            printf("subs %s, #%" PRIu32 "\n", rdn.c_str(), im);
+            printf("subs %s, #0x%" PRIx32 "\n", rdn.c_str(), im);
             break;
 
         case DecodedOperation::SUB3:
@@ -2043,7 +2052,7 @@ void DecodedInst::printDisassembly()
             break;
 
         case DecodedOperation::SUB4:
-            printf("sub %s, #%" PRIu32 "\n", rdn.c_str(), im);
+            printf("sub %s, #0x%" PRIx32 "\n", rdn.c_str(), im);
             break;
 
         case DecodedOperation::SVC:

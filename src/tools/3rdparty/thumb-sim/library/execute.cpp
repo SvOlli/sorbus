@@ -46,7 +46,9 @@ Execute::Execute(Fetch *fetchIn,
     decode(decodeIn),
     fetch(fetchIn),
     mem(memIn),
-    stats(statsIn)
+    stats(statsIn),
+    verbose(false),
+    output(stdout)
 {
 }
 

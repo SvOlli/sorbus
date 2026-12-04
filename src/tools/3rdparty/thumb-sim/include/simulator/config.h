@@ -27,8 +27,8 @@
 #include <cstdint>
 
 #if !defined(MEM_SIZE_WORDS)
-/* Set the memory size large enough (66KB) to avoid any problems */
-#define MEM_SIZE_WORDS 0x4000
+/* Set the memory size large enough (256KB) to avoid any problems */
+#define MEM_SIZE_WORDS 0x40000
 #endif /* MEM_SIZE_WORDS */
 
 #if !defined(MEM_ACCESS_WIDTH_WORDS)

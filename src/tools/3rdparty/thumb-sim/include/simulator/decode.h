@@ -174,9 +174,21 @@ class Decode
 {
 public:
     Decode(Fetch *fetchInit, RegFile *regFileInit);
+    ~Decode();
     DecodedInst *getNextInst();
     int run();
     void flush();
+    void printDisassembly()
+    {
+        if(decodedInst)
+        {
+            decodedInst->printDisassembly();
+        }
+        else
+        {
+            printf("\n");
+        }
+    }
 
 private:
     void issuePlaceholderInst();
