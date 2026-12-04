@@ -117,3 +117,5 @@ if (CLANG_TIDY_EXECUTABLE)
 else()
    message(WARNING "clang-tidy not found. Cannot add static analysis target.")
 endif()
+
+add_subdirectory(test)
