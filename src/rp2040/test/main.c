@@ -243,6 +243,16 @@ int putstring(const char *s)
 }
 
 
+uint8_t peek( uint16_t address )
+{
+   if( address < 0xE000 )
+   {
+      return memory[address];
+   }
+   return romptr[address];
+}
+
+
 void runtest( uint32_t bus, int setbank )
 {
    static int logidx = 0;
@@ -255,6 +265,7 @@ void runtest( uint32_t bus, int setbank )
    SIO_BASE.SIO_GPIO_IN = bus & 0x3fffffff;
    SIO_BASE.SIO_FIFO_WR = 0xffffffff;
 
+
    bus_run_asm();
 
    putstring( "GPIO=" );
@@ -262,14 +273,7 @@ void runtest( uint32_t bus, int setbank )
    putchar('/');
    puthex8( buslog_states[logidx++] );
    putchar('/');
-   if( bus & 0x01000000 )
-   {
-      puthex2( romptr[bus & 0xFFFF] );
-   }
-   else
-   {
-      puthex2( memory[bus & 0xFFFF] );
-   }
+   puthex2( peek( bus & 0xFFFF ) );
    putstring( " bs=" );
    puthex4( (uint32_t)(romptr - &memory[0x0000]) );
    putstring( " FIFO=" );
@@ -283,6 +287,12 @@ int main()
    int i;
    memory[0x10000] = 0x4c;
    romptr = &memory[0x2000];
+   memory[0x200] = 'S';
+   memory[0x201] = 'v';
+   memory[0x202] = 'O';
+   memory[0x203] = 'l';
+   memory[0x204] = 'l';
+   memory[0x205] = 'i';
 #if 0
    putstring( " bankstart=" );
    puthex8( (uint32_t)romptr );

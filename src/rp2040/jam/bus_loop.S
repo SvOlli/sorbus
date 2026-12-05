@@ -179,9 +179,17 @@ bus_run_asm:
    lsls  r4, r4, #24
 
    @ copy the start of ram to cache to save an indirection
-   ldr   r5, =ram
-   ldr   r5, [r5]
+   ldr   r6, =ram
+   ldr   r5, [r6]
    strx  r5, ramstart
+#if 0
+   @ this seems to be fixed
+#if TEST_CODE
+   bkpt  #0x26
+   bkpt  #0x25
+   bkpt  #0x1f
+#endif
+#endif
 
    ldr   r6, =buslog_states
    strx  r6, buslog
@@ -468,6 +476,14 @@ bus_run_asm:
 @ assumption: r7 = data
 @ --> 30cy
 .L_write_to_ram:
+#if 0
+#if TEST_CODE
+   bkpt  #0x27
+   bkpt  #0x25
+   bkpt  #0x21
+   bkpt  #0x1f
+#endif
+#endif
    strb  r7, [r5, r1]                        @ 2cy
                                              @ --> 32cy
 

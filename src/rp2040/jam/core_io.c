@@ -213,6 +213,10 @@ void fifo_irq_handler()
 
 uint8_t debug_peek( uint8_t bank, uint16_t addr )
 {
+   if( addr < 0xE000 )
+   {
+      return ram[addr];
+   }
    if( bank > NUMBER_OF_BANKS )
    {
       bank = 1;
