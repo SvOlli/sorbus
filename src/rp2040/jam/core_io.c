@@ -94,10 +94,11 @@ void fifo_irq_handler()
    while( multicore_fifo_rvalid() )
    {
       uint32_t in = multicore_fifo_pop_blocking();
-      // in now is
-      // r/w << 24 | data << 16 | address
-
-      //if( (msg.address & 0xFF80) == 0xDF00 )
+      if( in & 0x80000000 )
+      {
+         ++multicore_fifo_overflow_counter;
+         bus_stop_cause = META_INTERROR;
+      }
       //0xFF80 >> 7 = 0x01FF, 0xDF00 >> 7 = 0x01BE
       if( ((in >> 7) & 0x01FF) == 0x01BE )
       {
@@ -158,9 +159,13 @@ void info_system( char *b, int bsize )
                      "\nCompiled with: gcc " __VERSION__
                      "\n" GCC_OPTIMIZED
                      "\nUsing PICO SDK: " PICO_SDK_VERSION_STRING
-                     "\n\nMulticore FIFOs overflows: %u"
-                     "\nLast reported error:\n"
-                     , multicore_fifo_overflow_counter );
+                     "\n\nMulticore FIFOs overflows: %u%c"
+                     "\nCurrent GPIO: 0x%08x"
+                     "\n\nLast reported error:\n"
+                     , multicore_fifo_overflow_counter
+                     , multicore_fifo_rvalid() ? '*' : ' '
+                     , gpio_get_all()
+                     );
    used += internal_error_info( b+used, bsize-used );
    used += snprintf( b+used, bsize-used,
                      "\nPress 'C' to clear last error\n" );
@@ -175,7 +180,7 @@ const char *debug_get_info( debug_info_t page )
    buffer[0] = '\0';
    switch( page )
    {
-      case DEBUG_INGO_SYSINFO:
+      case DEBUG_INFO_SYSINFO:
          info_system( &buffer[0], sizeof(buffer)-1 );
          break;
       case DEBUG_INFO_HEAP:
@@ -348,19 +353,17 @@ static inline void console_rp2040()
       addstr( "Meta-Mode requires at least 77x20." );
       move( 1, 0 );
       snprintf( &buffer[0], sizeof(buffer)-1,
-                "Yours is reporting as %dx%d."
-                , cols
-                , lines
-                );
+              "Yours is reporting as %dx%d.",
+               cols, lines );
       addstr( &buffer[0] );
       move( 2, 0 );
       addstr( "Press 'Q' to quit or other key to retry." );
-      ch = getch();
-      if( (ch | 0x20) == 'q' ) // make lowercase
+      ch = toupper( getchar() );
+      if( ch == 'Q' ) // make lowercase
       {
          goto cancel;
       }
-      if( (ch | 0x20) == 'f' ) // force 80x23
+      if( ch == 'F' ) // force 80x23
       {
          lines = 23;
          cols  = 80;
@@ -422,10 +425,11 @@ static inline void console_rp2040()
          case '?':
             mcurses_titlebox( false, MC_TEXT_CENTER, MC_TEXT_CENTER,
                               "System Information",
-                              debug_get_info( DEBUG_INGO_SYSINFO ) );
+                              debug_get_info( DEBUG_INFO_SYSINFO ) );
             if( toupper( getch() ) == 'C' )
             {
                internal_error_clear();
+               multicore_fifo_overflow_counter = 0;
             }
             break;
          case '@':

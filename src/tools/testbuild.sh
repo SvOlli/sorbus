@@ -19,6 +19,6 @@ git status | grep -q 'nothing to commit, working tree clean' ||
    exit 1
 }
 
-make release
+make release QUIET=yes
 7z l "${archive}"
 ls -l "${archive}"

@@ -270,11 +270,13 @@ bus_run_asm:
    @ CLK: pin 26 -> R/W: pin 25
    lsrs  r7, r3, #1                          @ 1cy
 
-   @ r0 = GPIO (without data bus), r1 = data bus
-   ldr   r0, [r4, #SIO_GPIO_IN_OFFSET]       @ 1cy
-   uxth  r1, r0                              @ 1cy
    @ marker for no fifo
    mov   r8, r10                             @ 1cy
+
+   @ r0 = GPIO (without data bus), r1 = data bus
+   @ should be accessed at 6cy
+   ldr   r0, [r4, #SIO_GPIO_IN_OFFSET]       @ 1cy
+   uxth  r1, r0                              @ 1cy
 
    @ mask 65C02 R/W
    ands  r7, r0                              @ 1cy
@@ -521,7 +523,7 @@ bus_run_asm:
    @ timing error here
    @ in case of a full fifo, 65c02 cycle will take extra RP2040 cycles
    @ as this should not happen (but could), this must be accepted
-   bne   .L_multicore_overflow               @ 1cy --> 11cy (breaks timing)
+   beq   .L_multicore_overflow               @ 1cy --> 11cy (breaks timing)
    str   r0, [r4, #SIO_FIFO_WR_OFFSET]       @ 2cy
                                              @ --> 12cy
 
@@ -625,6 +627,7 @@ bus_run_asm:
    lsls  r6, r3, #6
    orrs  r0, r6
 .L_multicore_wait:
+   movs  r7, #SIO_FIFO_ST_RDY_BITS           @ 1cy
    ldr   r6, [r4, #SIO_FIFO_ST_OFFSET]
    ands  r6, r7
    beq   .L_multicore_wait

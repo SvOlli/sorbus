@@ -113,7 +113,7 @@ void io_run();
 // Core0: debug output routines called from Core1 when CPU is stopped
 typedef enum {
    DEBUG_INFO_ERR = 0,
-   DEBUG_INGO_SYSINFO,
+   DEBUG_INFO_SYSINFO,
    DEBUG_INFO_HEAP,
    DEBUG_INFO_CLOCKS,
    DEBUG_INFO_CYCLECOUNT,
