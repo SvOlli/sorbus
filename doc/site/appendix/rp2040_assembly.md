@@ -151,7 +151,7 @@ ADD, BLX, BX, CMP, and MOV.
 | BNE   | Branches if not equal (Z == 0) |
 | BCS / BHS | Branches if carry is set / higher or same (C == 1) |
 | BCC / BLO | Branches if carry is clear / lower (C == 0) |
-| BMI   | Branches if negative (N ==1 ) |
+| BMI   | Branches if negative (N == 1) |
 | BPL   | Branches if positive or zero (N == 0) |
 | BVS   | Branches if overflow is set (V == 1) |
 | BVC   | Branches if overflow is clear (V == 0) |

@@ -83,6 +83,10 @@
         - $0e: 65CE02
         - $12: 65816
         - $21: 6502 Rev.A
+     - Also this controls the CPU clock
+        - $80: $00 = 2MHz (default) / $80 = 3MHz (overclocked)
+     - When riting to this register, only $80 will be honored, the rest
+       will be restored
 - $DF05-$DF0A: reserved for future use
 - $DF0B: UART config:
     - bit 0: enable crlf conversion
@@ -99,85 +103,12 @@
 - $DF0E: (W) serial out queue write
 - $DF0F: (R) serial out queue size (up to 127, >127: error)
 
-### Timers ($DF10-$DF1F)
-
-- 4 different 16 bit timers are available allowing for an own timer for
-  every combination, see table below
-- writing to lowbyte also stops timer
-- writing to highbyte also starts timer
-- reading from either low- or highbyte shows if timer triggered interrupt
-  ($80) and also acknoledges interrupt
-
-| Address | Repeating | Interrupt | Time Source | Note      |
-| ------- | --------- | --------- | ----------- | --------- |
-| $DF10/1 | repeat    | IRQ       | cycles      | defunc'ed |
-| $DF12/3 | oneshot   | IRQ       | cycles      | defunc'ed |
-| $DF14/5 | repeat    | NMI       | cycles      | defunc'ed |
-| $DF16/7 | oneshot   | NMI       | cycles      | defunc'ed |
-| $DF18/9 | repeat    | IRQ       | 10ths of ms |           |
-| $DF1A/B | repeat    | NMI       | 10ths of ms |           |
-| $DF1C/D | oneshot   | IRQ       | 10ths of ms |           |
-| $DF1E/F | oneshot   | NMI       | 10ths of ms |           |
-
-Note: when entering [meta mode](meta_mode.md), the ms based timers will
-be cancelled. The will be restarted from their initial value when meta
-mode is exited.
-
-### Watchdog ($DF20-$DF23)
-
-Watchdog will be triggered after the specified number milliseconds.
-
-- counter is 24 bit
-- base address: $DF20
-- write to base address + 0: start watchdog, if milliseconds > 0
-- write to base address + 1: stop, set milliseconds low byte
-- write to base address + 2: stop, set milliseconds mid byte
-- write to base address + 3: stop, set milliseconds high byte
-- read on $DF20 shows watchdog active (bit7: watchdog running)
-- write to $DF20 also re-arms the watchdog, value written does not matter
-- triggered watchdog is handled similar to trap ($DF01)
-
-
-### Cyclecount ($DF24-$DF27)
-
-- read only 32 bit register
-- writing to any address of the range copies the cycle counter to RAM
-- intended to be used for measuring speed of code
-- address still subject to change
-
-
-### Variables Used By Kernel ($DF2C-$DF2F)
-
-- $DF2C: bank
-- $DF2D: accumulator
-- $DF2E: X index register
-- $DF2F: Y index register
-- $DF76: Z index register (65CE02 only, handled by userland, address will change)
-
-This are just variables used during handling an interrupt service call.
-
-
-### Variables Used By System Monitor ($DF30-$DF3F)
-
-This area of I/O is just used as conventional RAM to store data away from
-the area used by conventional programs.
-
-- $DF30: saved PC lo
-- $DF31: saved PC hi
-- $DF32: bank
-- $DF33: accumulator
-- $DF34: X index register
-- $DF35: Y index register
-- $DF36: stack pointer
-- $DF37: processor status
-
-
-### Internal Drive ($DF70-$DF77)
+### Internal Drive ($DF10-$DF17)
 
 System provides 36864 blocks of 128 bytes = 4.5MB Data stored in flash @
 0x10400000 (12MB, ~<6MB payload with wear leveling)
 
-- base address: $DF70
+- base address: $DF10
 - base address + $0: LBA low
 - base address + $1: LBA high
 - base address + $2: DMA memory address low
@@ -202,6 +133,75 @@ registers return result of last access. (A value of $80 indicates
 activity, $Fx indicates error, $00 success.)
 Memory address will be increased by $0080, LBA by $0001 after successful
 read or write to prepare for next sector transfer.
+
+
+### Timers ($DF18-$DF23)
+
+- 4 different 16 bit timers are available allowing for an own timer for
+  every combination, see table below
+- writing to lowbyte also stops timer
+- writing to highbyte also starts timer
+- reading from either low- or highbyte shows if timer triggered interrupt
+  ($80) and also acknoledges interrupt
+
+| Address | Repeating | Interrupt | Time Source | Acknowledge | Note      |
+| ------- | --------- | --------- | ----------- | ----------- | --------- |
+| $DF18/9 | repeat    | IRQ       | 10ths of ms | $DF20       |           |
+| $DF1A/B | repeat    | NMI       | 10ths of ms | $DF21       |           |
+| $DF1C/D | oneshot   | IRQ       | 10ths of ms | $DF22       |           |
+| $DF1E/F | oneshot   | NMI       | 10ths of ms | $DF23       |           |
+
+Note: when entering [meta mode](meta_mode.md), the ms based timers will
+be cancelled. The will be restarted from their initial value when meta
+mode is exited.
+
+### Watchdog ($DF24-$DF27)
+
+Watchdog will be triggered after the specified number milliseconds.
+
+- counter is 24 bit
+- base address: $DF20
+- write to base address + 0: start watchdog, if milliseconds > 0
+- write to base address + 1: stop, set milliseconds low byte
+- write to base address + 2: stop, set milliseconds mid byte
+- write to base address + 3: stop, set milliseconds high byte
+- read on $DF20 shows watchdog active (bit7: watchdog running)
+- write to $DF20 also re-arms the watchdog, value written does not matter
+- triggered watchdog is handled similar to trap ($DF01)
+
+
+### Cyclecount ($DF28-$DF2B)
+
+- read only 32 bit register
+- writing to any address of the range copies the cycle counter to RAM
+- intended to be used for measuring speed of code
+- address still subject to change
+
+
+### Variables Used By System Monitor ($DF68-$DF6F)
+
+This area of I/O is just used as conventional RAM to store data away from
+the area used by conventional programs.
+
+- $DF68: saved PC lo
+- $DF69: saved PC hi
+- $DF6A: bank
+- $DF6B: accumulator
+- $DF6C: X index register
+- $DF6D: Y index register
+- $DF6E: stack pointer
+- $DF6F: processor status
+
+
+### Variables Used By Kernel ($DF74-$DF77)
+
+- $DF73: Z index register (65CE02 only, handled by userland)
+- $DF74: bank
+- $DF75: accumulator
+- $DF76: X index register
+- $DF77: Y index register
+
+This are just variables used during handling an interrupt service call.
 
 
 ### RAM Vectors ($DF78-$DF7F)

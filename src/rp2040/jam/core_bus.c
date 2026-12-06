@@ -56,6 +56,7 @@ void debug_get_backtrace( uint32_t **trace, uint32_t *entries, uint32_t *start )
 void bus_run()
 {
    multicore_lockout_victim_init();
+   bool is_read = true;
 
    for(;;)
    {
@@ -74,26 +75,42 @@ void bus_run()
          if( (address >> 8) == 0xDF )
          //if( (address >> 9) == 0x6F ) // this is faster
          {
-            // this is a bit tricky as two things are done here:
-            // on write (bit 24=0): only trigger at DF7F or lower
-            // on read  (bit 24=1): only trigger at DF0F or lower
-            if( (buslog_states[cycle_counter & (BUSLOG_SIZE-1)] & 0x0100007f)
-                < 0x0100000f )
+            if( is_read )
             {
-               if( multicore_fifo_wready() )
+               // read
+               if( (address & 0xFF) < 0x0D )
                {
-                  multicore_fifo_push_blocking_inline( buslog_states[cycle_counter & (BUSLOG_SIZE-1)] & BUS_CONFIG_mask_input );
+                  if( multicore_fifo_wready() )
+                  {
+                     multicore_fifo_push_blocking_inline( buslog_states[cycle_counter & (BUSLOG_SIZE-1)] );
+                  }
+                  else
+                  {
+                     ++multicore_fifo_overflow_counter;
+                  }
                }
-               else
+            }
+            else
+            {
+               // write
+               if( (address & 0xFF) == 0x00 )
                {
-                  ++multicore_fifo_overflow_counter;
-#if 0
-                  internal_error( __FILE__, __LINE__, " fifo overflow", buslog_states[cycle_counter & (BUSLOG_SIZE-1)] );
-#endif
+                  if( ram[address] > NUMBER_OF_BANKS )
+                  {
+                     ram[address] = 1;
+                  }
+                  romptr = &ram[(ram[address] * 0x2000)];
                }
-               if( address == 0xDF00 )
+               else if( (address & 0xFF) < 0x28 )
                {
-                  romptr = &ram[0 + (ram[address] * 0x2000)];
+                  if( multicore_fifo_wready() )
+                  {
+                     multicore_fifo_push_blocking_inline( buslog_states[cycle_counter & (BUSLOG_SIZE-1)] );
+                  }
+                  else
+                  {
+                     ++multicore_fifo_overflow_counter;
+                  }
                }
             }
          }
@@ -132,8 +149,9 @@ void bus_run()
       }
       else
       {
+         is_read = gpio_get_all() & BUS_CONFIG_mask_rw;
          // address is set as global variable
-         if( gpio_get_all() & BUS_CONFIG_mask_rw )
+         if( is_read )
          {
             register uint32_t data;
             // CPU is reading -> RP2040 is writing

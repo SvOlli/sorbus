@@ -11,7 +11,7 @@
 #define _JAM_H_ _JAM_H_
 
 #ifndef SORBUS_JAM_VERSION
-#define SORBUS_JAM_VERSION "0.8"
+#define SORBUS_JAM_VERSION "0.9A"
 #endif
 
 #include "fifo256.h"
@@ -22,24 +22,11 @@
 #include <stdint.h>
 
 // ids for the event queue
-#define BUSMSG_EVENT_RESET       (0x01000000)
-#define BUSMSG_RESET_START       (BUSMSG_EVENT_RESET |   0x0001)
-#define BUSMSG_RESET_CLEAR       (BUSMSG_EVENT_RESET |   0x0002)
-
-#define BUSMSG_TYPE_IO           (0x02000000) // write, read +0x01000000
-#define BUSMSG_IO_WRITE          (BUSMSG_TYPE_IO   | 0x00000000)
-#define BUSMSG_IO_READ           (BUSMSG_TYPE_IO   | 0x01000000)
-
-#define BUSMSG_EVENT_META        (0x04000000)
-#define META_MAGICKEY            (BUSMSG_EVENT_META  |   0x0001)
-#define META_TRAP                (BUSMSG_EVENT_META  |   0x0002)
-#define META_WATCHDOG            (BUSMSG_EVENT_META  |   0x0003)
-#define META_INTERROR            (BUSMSG_EVENT_META  |   0x0004)
-
-#define BUSMSG_EVENT_CPUFREQ     (0x05000000)
-#define BUSMSG_EVENT_TIMER       (0x06000000)
-#define BUSMSG_EVENT_FLASH_SYNC  (0x07000000)
-
+#define META_BASE                (0x04000000)
+#define META_MAGICKEY            (META_BASE  |   0x0001)
+#define META_TRAP                (META_BASE  |   0x0002)
+#define META_WATCHDOG            (META_BASE  |   0x0003)
+#define META_INTERROR            (META_BASE  |   0x0004)
 
 #define MEM_ADDR_BANK            (0xDF00)
 #define MEM_ADDR_SBCID           (0xDF01)
@@ -54,14 +41,20 @@
 #define MEM_ADDR_UART_WRITE      (0xDF0E)
 #define MEM_ADDR_UART_WRITE_SIZE (0xDF0F)
 
-#define MEM_ADDR_TIMERS          (0xDF10)
-
-#define MEM_ADDR_WATCHDOG        (0xDF20)
-#define MEM_ADDR_CYCLECOUNT      (0xDF24)
-
-#define MEM_ADDR_INT_DRIVE       (0xDF70)
+#define MEM_ADDR_INT_DRIVE       (0xDF10)
 #define MEM_ADDR_ID_LBA          (MEM_ADDR_INT_DRIVE + 0)
 #define MEM_ADDR_ID_MEM          (MEM_ADDR_INT_DRIVE + 2)
+#define MEM_ADDR_ID_READ         (0xDF14)
+#define MEM_ADDR_ID_WRITE        (0xDF15)
+#define MEM_ADDR_ID_SYNC         (0xDF16)
+#define MEM_ADDR_ID_ERASE        (0xDF17)
+
+#define MEM_ADDR_TIMERS          (0xDF18)
+#define MEM_ADDR_TIMERS_ACK      (0xDF20)
+
+#define MEM_ADDR_WATCHDOG        (0xDF24)
+
+#define MEM_ADDR_CYCLECOUNT      (0xDF28)
 
 
 // "mirrors" of FFFA and FFFE executed by jmp ($)
@@ -150,12 +143,12 @@ int info_watchdog( char *buffer, size_t size );
 void info_cyclecount( char *buffer, size_t size );
 void watchdog_freeze();
 void watchdog_unfreeze();
-void io_irq_watchdog_w( uint32_t in );
-void io_irq_watchdog_r( uint32_t in );
+void io_irq_watchdog_w( uint32_t in, uint16_t address, uint8_t data );
+void io_irq_cyclecount_w( uint32_t in, uint16_t address, uint8_t data );
 
 // drive.c
 extern uint32_t internaldrive_job;
-void io_irq_intdrive_w( uint32_t in );
+void io_irq_intdrive_w( uint32_t in, uint16_t address, uint8_t data );
 int info_internaldrive( char *buffer, size_t size );
 void internaldrive_check_job();
 
@@ -167,8 +160,9 @@ void internal_error_clear();
 
 // misc.c
 void misc_reset();
-void io_irq_misc_w( uint32_t in );
-void io_irq_misc_r( uint32_t in );
+void io_irq_random_r( uint32_t in, uint16_t address, uint8_t data );
+void io_irq_misc0_w( uint32_t in, uint16_t address, uint8_t data );
+void io_irq_misc1_w( uint32_t in, uint16_t address, uint8_t data );
 int info_sysvectors( char *buffer, size_t size );
 
 // reset.c
@@ -176,7 +170,9 @@ void system_reset( bool init );
 
 // timers.c
 void timers_reset();
-void io_irq_timer_w( uint32_t in );
+void io_irq_timer_repeat_w( uint32_t in, uint16_t address, uint8_t data );
+void io_irq_timer_oneshot_w( uint32_t in, uint16_t address, uint8_t data );
+void io_irq_timer_ack_w( uint32_t in, uint16_t address, uint8_t data );
 int info_timers( char *b, size_t bsize );
 void timers_freeze();
 void timers_unfreeze();
@@ -186,8 +182,10 @@ extern bool console_crlf_enabled;
 extern bool console_flowcontrol_enabled;
 extern uint8_t console_charset;
 extern fifo256_t uart_in_queue, uart_out_queue;
-void io_irq_uart_w( uint32_t in );
-void io_irq_uart_r( uint32_t in );
+void io_irq_uart_read_r( uint32_t in, uint16_t address, uint8_t data );
+void io_irq_uart_ctrl_r( uint32_t in, uint16_t address, uint8_t data );
+void io_irq_uart_ctrl_w( uint32_t in, uint16_t address, uint8_t data );
+void io_irq_uart_write_w( uint32_t in, uint16_t address, uint8_t data );
 void uart_reset();
 
 // TODO: move to core_io.c

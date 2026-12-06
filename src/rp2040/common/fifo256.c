@@ -26,7 +26,7 @@
 #include <string.h>
 
 
-#define FIFO256_SIZE (256)
+#define FIFO256_SIZE (UINT8_MAX+1)
 
 
 STATIC_INLINE int fifo256_debug( char *b, size_t bsize, fifo256_t *fifo, bool verbose )
@@ -112,6 +112,7 @@ STATIC_INLINE bool fifo256_peek( fifo256_t *fifo, uint8_t *data )
       return false; /* buffer empty */
    }
    *data = fifo->buffer[fifo->tail];
+   return true;
 }
 
 

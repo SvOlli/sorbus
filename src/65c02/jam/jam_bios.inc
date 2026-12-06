@@ -62,12 +62,12 @@ RESET    := $FFDA
 .else
  .ifp4510
   .macro int arg
-   stz   $DF76          ; save Z register that cannot be written to stack
+   stz   BRK_SZ         ; save Z register that cannot be written to stack
                         ; address might change (unused internal drive register)
    ldz   #$00           ; clear Z register to be compatible to 65(S)C02
    .byte $00,arg        ; BRK with operand
    php                  ; ldz changes processor status register
-   ldz   $DF76          ; restore Z register
+   ldz   BRK_SZ         ; restore Z register
    plp                  ; restore processor status
   .endmacro
  .else

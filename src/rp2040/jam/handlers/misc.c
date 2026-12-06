@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <hardware/clocks.h>
 #include <pico/rand.h>
 #include <pico/stdlib.h>
 
@@ -39,9 +40,9 @@ const static uint8_t cpufeatures[] =
 //
 
 
-static inline void random_next()
+static void cpu_speed( bool fast )
 {
-   ram[MEM_ADDR_RANDOM] = rand() & 0xFF;
+   set_sys_clock_khz( fast ? 200000 : 133000, false );
 }
 
 
@@ -100,6 +101,8 @@ static int64_t scratch_mem_action( __unused alarm_id_t id,
 
 void misc_reset()
 {
+   // reset speed to slow
+   cpu_speed( false );
    // default bank is always first ROM bank
    romptr = &ram[0x2000];
    ram[MEM_ADDR_BANK] = 1;
@@ -108,44 +111,40 @@ void misc_reset()
    // (re)initialize random number generator
    srand( get_rand_32() );
    // make sure that random data is in RAM
-   random_next();
+   ram[MEM_ADDR_RANDOM] = rand() & 0xFF;
 }
 
 
-void io_irq_misc_r( uint32_t in )
+void io_irq_random_r( uint32_t in, uint16_t address, uint8_t data )
 {
-   switch( in & 0x07 )
+   ram[MEM_ADDR_RANDOM] = rand() & 0xFF;
+}
+
+
+void io_irq_misc0_w( uint32_t in, uint16_t address, uint8_t data )
+{
+   switch( address & 0x03 )
    {
-      case 2: // random
-         random_next();
+      // MEM_ADDR_BANK is sanatized in tight loop
+      case (MEM_ADDR_TRAP & 0x03): // trap
+         bus_stop_cause = META_TRAP;
          break;
-      default:
+      case (MEM_ADDR_XRAMSW & 0x03): // swap pages
+         scratch_mem_alarm = add_alarm_in_us( 2, scratch_mem_action,
+                                              (void*)(uint32_t)data, true );
          break;
    }
 }
 
 
-void io_irq_misc_w( uint32_t in )
+void io_irq_misc1_w( uint32_t in, uint16_t address, uint8_t data )
 {
-   switch( in & 0x07 )
+   switch( address & 0x03 )
    {
-      case 0:
-         if( ram[MEM_ADDR_BANK] >= NUMBER_OF_BANKS )
-         {
-            // sanitize bank number
-            ram[MEM_ADDR_BANK] = 1;
-         }
-         break;
-      case 1: // trap
-         bus_stop_cause = META_TRAP;
-         break;
-      case 3: // swap pages
-         scratch_mem_alarm = add_alarm_in_us( 2, scratch_mem_action,
-                                              (void*)(uint32_t)ram[MEM_ADDR_XRAMSW], true );
-         break;
-      case 4: // cpu feature
+      case (MEM_ADDR_CPUID & 0x03): // cpu feature
          // just overwrite so it can't be modified for a longer time
-         ram[MEM_ADDR_CPUID] = cpufeatures[cputype];
+         ram[MEM_ADDR_CPUID] = (data & 0x80) | cpufeatures[cputype];
+         cpu_speed( data & 0x80 );
          break;
       default:
          break;

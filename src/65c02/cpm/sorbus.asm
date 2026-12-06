@@ -8,7 +8,7 @@
 BANK   = $DF00
 TRAP   = $DF01
 RANDOM = $DF02
-IDBASE = $DF70
+IDBASE = $DF10
 ID_LBA = IDBASE+$0 \ alternative notation: ID_LBA+0/ID_LBA+1
 ID_MEM = IDBASE+$2 \ alternative notation: ID_MEM+0/ID_MEM+1
 IDREAD = IDBASE+$4 \ (S) read sector (adjusts DMA memory and LBA)

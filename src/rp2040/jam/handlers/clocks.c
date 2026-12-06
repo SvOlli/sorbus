@@ -150,38 +150,36 @@ int info_watchdog( char *buffer, size_t size )
 }
 
 
-void io_irq_watchdog_w( uint32_t in )
+void io_irq_cyclecount_w( uint32_t in, uint16_t address, uint8_t data )
 {
-   if( in & 0x04 )
+   *(uint32_t*)(&ram[MEM_ADDR_CYCLECOUNT]) = cycle_counter;
+}
+
+
+void io_irq_watchdog_w( uint32_t in, uint16_t address, uint8_t data )
+{
+   // if an alarm is running, it needs to be cancelled
+   // even if restarted
+   if( watchdog_alarm )
    {
-      // write: copy lower 32 bits of cycle counter to RAM
-      *(uint32_t*)(&ram[MEM_ADDR_CYCLECOUNT]) = cycle_counter;
+      cancel_alarm( watchdog_alarm );
    }
-   else
+   ram[MEM_ADDR_WATCHDOG] = 0x00;
+   switch( address & 0x03 )
    {
-      // if an alarm is running, it needs to be cancelled
-      // even if restarted
-      if( watchdog_alarm )
-      {
-         cancel_alarm( watchdog_alarm );
-      }
-      ram[MEM_ADDR_WATCHDOG] = 0x00;
-      switch( in & 0x03 )
-      {
-         case 0: // start/rearm
+      case 0: // start/rearm
+         {
+            uint32_t watchdog_timeout = (*(uint32_t*)&ram[MEM_ADDR_WATCHDOG] >> 8);
+            if( watchdog_timeout > 0 )
             {
-               uint32_t watchdog_timeout = (*(uint32_t*)&ram[MEM_ADDR_WATCHDOG] >> 8);
-               if( watchdog_timeout > 0 )
-               {
-                  watchdog_alarm = add_alarm_in_ms( watchdog_timeout, watchdog_action,
-                                                    NULL, true );
-                  ram[MEM_ADDR_WATCHDOG] = 0x80;
-               }
+               watchdog_alarm = add_alarm_in_ms( watchdog_timeout, watchdog_action,
+                                                 NULL, true );
+               ram[MEM_ADDR_WATCHDOG] = 0x80;
             }
-            break;
-         default: // stop
-            watchdog_alarm = 0;
-            break;
-      }
+         }
+         break;
+      default: // stop
+         watchdog_alarm = 0;
+         break;
    }
 }

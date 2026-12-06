@@ -37,57 +37,7 @@ UARTRS := $DF0D     ; (R) get serial input queue size (read only, up to 127, >12
 UARTWR := $DF0E     ; (W) write to serial output queue (write only)
 UARTWS := $DF0F     ; (R) get serial output queue size (read only, up to 127, >127: error)
 
-TMBASE := $DF10     ; timers
-TMICRL := TMBASE+$0 ; repeating IRQ timer low, also stops timer
-TMICRH := TMBASE+$1 ; repeating IRQ timer high, also starts timer
-TM_ICR := TMICRL    ; alternative notation
-TMICSL := TMBASE+$2 ; single short IRQ timer low, also stops timer
-TMICSH := TMBASE+$3 ; single short IRQ timer high, also starts timer
-TM_ICS := TMICSL    ; alternative notation
-; reading TMIxxx indicates if IRQ was triggered by timer ($80), also clears
-TMNCRL := TMBASE+$4 ; repeating NMI timer low, also stops timer
-TMNCRH := TMBASE+$5 ; repeating NMI timer high, also starts timer
-TM_NCR := TMNCRL    ; alternative notation
-TMNCSL := TMBASE+$6 ; single short NMI timer low, also stops timer
-TMNCSH := TMBASE+$7 ; single short NMI timer high, also starts timer
-TM_NCS := TMNCSL    ; alternative notation
-; reading TMNxxx indicates if NMI was triggered by timer ($80), also clears
-TMIMRL := TMBASE+$8 ; repeating IRQ timer low
-TMIMRH := TMBASE+$9 ; repeating IRQ timer high, both $00 stop timer
-TM_IMR := TMIMRL    ; alternative notation
-TMNMRL := TMBASE+$A ; repeating NMI timer low
-TMNMRH := TMBASE+$B ; repeating NMI timer high, both $00 stop timer
-TM_NMR := TMNMRL    ; alternative notation
-
-WDBASE := $DF20     ; watchdog
-WDRUN  := WDBASE+$0 ; (re-)starts watchdog timer
-WDCL   := WDBASE+$1 ; stop, set milliseconds low byte
-WDCM   := WDBASE+$2 ; stop, set milliseconds mid byte
-WDCH   := WDBASE+$3 ; stop, set milliseconds high byte
-WDC    := WDCL      ; alternative notation
-; reading WDxxx indicates if watchdog is enabled ($80)
-
-CYCNTR := $DF24     ; PRELIMINARY!
-; read only 32 bit value little endian up to $DF27
-; reading $DF24 copies value to shadow register from which is read
-
-IRQSVB := $DF2C     ; shadow registers for IRQ/BRK handling PRELIMINARY!
-BRK_SB := IRQSVB+$0 ; bank
-BRK_SA := IRQSVB+$1 ; accumulator
-BRK_SX := IRQSVB+$2 ; X index
-BRK_SY := IRQSVB+$3 ; Y index
-; this is just RAM space used by the kernel BRK routine
-
-MONREG := $DF30     ; system monitor shadow registers
-MON_PC := MONREG+$0 ; program counter
-MON_BK := MONREG+$2 ; bank (shadow of $DF01)
-MON_A  := MONREG+$3 ; accumulator
-MON_X  := MONREG+$4 ; X register
-MON_Y  := MONREG+$5 ; Y register
-MON_SP := MONREG+$6 ; stack pointer
-MON_P  := MONREG+$7 ; processor status
-
-IDBASE := $DF70     ; internal drive
+IDBASE := $DF10     ; internal drive
 IDLBAL := IDBASE+$0 ; LBA low
 IDLBAH := IDBASE+$1 ; LBA high
 ID_LBA := IDBASE+$0 ; alternative notation: ID_LBA+0/ID_LBA+1
@@ -99,6 +49,56 @@ IDREAD := IDBASE+$4 ; (S) read sector (adjusts DMA memory and LBA)
 IDWRT  := IDBASE+$5 ; (S) write sector (adjusts DMA memory and LBA)
                     ; (R) error code from last write ($00=ok)
 IDTRIM := IDBASE+$7 ; sector discard (strobe)
+
+TMBASE := $DF18     ; timers
+TMIMRL := TMBASE+$0 ; repeating IRQ timer low
+TMIMRH := TMBASE+$1 ; repeating IRQ timer high, both $00 stop timer
+TM_IMR := TMIMRL    ; alternative notation
+TMNMRL := TMBASE+$2 ; repeating NMI timer low
+TMNMRH := TMBASE+$3 ; repeating NMI timer high, both $00 stop timer
+TM_NMR := TMNMRL    ; alternative notation
+TMIMSL := TMBASE+$4 ; single shot IRQ timer low
+TMIMSH := TMBASE+$5 ; single shot IRQ timer high, both $00 stop timer
+TM_IMS := TMIMRL    ; alternative notation
+TMNMSL := TMBASE+$6 ; single shot NMI timer low
+TMNMSH := TMBASE+$7 ; single shot NMI timer high, both $00 stop timer
+TM_NMS := TMNMRL    ; alternative notation
+
+TM_ACK := $DF20     ; timer acknowledges
+TMACK0 := TM_ACK+$0 ; writing to acknowledges the matching timer above
+TMACK1 := TM_ACK+$1 ; reading from indicates if timer is running ($80)
+TMACK2 := TM_ACK+$2
+TMACK3 := TM_ACK+$3
+
+WDBASE := $DF24     ; watchdog
+WDRUN  := WDBASE+$0 ; (re-)starts watchdog timer
+WDCL   := WDBASE+$1 ; stop, set milliseconds low byte
+WDCM   := WDBASE+$2 ; stop, set milliseconds mid byte
+WDCH   := WDBASE+$3 ; stop, set milliseconds high byte
+WDC    := WDCL      ; alternative notation
+; reading WDxxx indicates if watchdog is enabled ($80)
+
+CYCNTR := $DF28     ; get access to internal cycle counter (4 bytes)
+; writing to any of these 4 addresses copies counter to shadow register
+; then register can be read from that area in little endian uint32_t
+
+
+MONREG := $DF68     ; system monitor shadow registers
+MON_PC := MONREG+$0 ; program counter
+MON_BK := MONREG+$2 ; bank (shadow of $DF01)
+MON_A  := MONREG+$3 ; accumulator
+MON_X  := MONREG+$4 ; X register
+MON_Y  := MONREG+$5 ; Y register
+MON_SP := MONREG+$6 ; stack pointer
+MON_P  := MONREG+$7 ; processor status
+
+BRK_SZ := $DF73     ; 65CE02 only: application saves Z before INT here
+IRQSVB := $DF74     ; shadow registers for IRQ/BRK handling PRELIMINARY!
+BRK_SB := IRQSVB+$0 ; bank
+BRK_SA := IRQSVB+$1 ; accumulator
+BRK_SX := IRQSVB+$2 ; X index
+BRK_SY := IRQSVB+$3 ; Y index
+; this is just RAM space used by the kernel BRK routine
 
 UVBRK  := $DF78     ; if UVIRQ handles BRK, vector to BRK $00 routine
 UVNMI  := $DF7A     ; NMI does JMP (UVNMI)

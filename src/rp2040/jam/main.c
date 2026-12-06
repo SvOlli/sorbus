@@ -64,20 +64,21 @@ void system_cpu_detect()
 }
 
 
+#if 0
 extern volatile uint32_t *buslog_states;
 void bus_run_w()
 {
-   multicore_lockout_victim_init();
-   memset( (void*)buslog_states, 4096, sizeof(uint32_t) );
+   //multicore_lockout_victim_init();
    bus_run_asm();
 }
+#endif
 
 int main()
 {
    // setup UART
    stdio_init_all();
 
-#if 1
+#if 0
    // give some time to connect to console
    sleep_ms( 2000 );
    puts( sorbus_version );
@@ -100,7 +101,7 @@ int main()
    bus_run();
 #else
    // run the bus in core1
-   multicore_launch_core1( bus_run );
+   multicore_launch_core1( bus_run_asm );
 
    // run console and handlers in core0
    io_run();

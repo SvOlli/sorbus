@@ -16,7 +16,8 @@
 
 
 static alarm_id_t flush_alarm = 0;
-static uint32_t lba_mem = 0;
+static uint16_t _lba = 0;
+static uint16_t _mem = 0;
 uint32_t internaldrive_job = 0;
 
 static int64_t intdrive_flush( __unused alarm_id_t id,
@@ -25,7 +26,7 @@ static int64_t intdrive_flush( __unused alarm_id_t id,
    if( !internaldrive_job )
    {
       // trigger the actual sync
-      internaldrive_job = 0xDF76;
+      internaldrive_job = MEM_ADDR_ID_SYNC;
    }
 
    // alarm is done
@@ -48,20 +49,10 @@ static inline void intdrive_delayed_flush()
 //
 
 
-void io_irq_intdrive_w( uint32_t in )
+void io_irq_intdrive_w( uint32_t in, uint16_t address, uint8_t data )
 {
-   if( in & BUS_CONFIG_mask_rw )
-   {
-      return;
-   }
-
-   // MEM and LBA registers
-   if( (in & 0x07) < 4 )
-   {
-      return;
-   }
    // unused gap
-   if( (in & 0x07) == 6 )
+   if( (address & 0x03) == 2 )
    {
       return;
    }
@@ -72,8 +63,9 @@ void io_irq_intdrive_w( uint32_t in )
    }
 
    // cache parameters, just in case
-   lba_mem = *(uint32_t*)&ram[MEM_ADDR_ID_LBA];
-   internaldrive_job = in;
+   _lba = *(uint16_t*)&ram[MEM_ADDR_ID_LBA];
+   _mem = *(uint16_t*)&ram[MEM_ADDR_ID_MEM];
+   internaldrive_job = address;
 }
 
 
@@ -85,11 +77,10 @@ void internaldrive_check_job()
    }
 
    int retval;
-   uint16_t job_address = (uint16_t)internaldrive_job;
 
    // flush is now available via API
    // but will be also run automatically after write and trim via an alarm
-   if( (job_address & 0x07) == 6 )
+   if( (internaldrive_job & 0x07) == 6 )
    {
       dhara_flash_sync();
       // only after the flush a new alarm would make sense
@@ -98,76 +89,70 @@ void internaldrive_check_job()
       return;
    }
 
-   uint16_t *lba = (uint16_t*)&ram[MEM_ADDR_ID_LBA];
-   uint16_t *mem = (uint16_t*)&ram[MEM_ADDR_ID_MEM];
-
-   *lba = lba_mem;
-   *mem = lba_mem >> 16;
-
    // sanity checks
    if( !dhara_flash_size )
    {
       // size = 0: no dhara image found
-      ram[job_address] = 0xF0;
+      ram[internaldrive_job] = 0xF0;
       internaldrive_job = 0;
       return;
    }
 
    // signalize that work was started
-   ram[job_address] = 0x00;
+   ram[internaldrive_job] = 0x00;
 
    // filter out bad ranges, removing second line would write protect ROM
-   if( (*mem < 0x0004) ||                                    // zeropage I/O
-       ((*mem > (0xD000-SECTOR_SIZE)) && (*mem < 0xDF80)) || // $Dxxx I/O
-       (*mem > (0x10000-SECTOR_SIZE)) )                      // would go out of bounds
+   if( (_mem < 0x0004) ||                                    // zeropage I/O
+       ((_mem > (0xD000-SECTOR_SIZE)) && (_mem < 0xDF80)) || // $Dxxx I/O
+       (_mem > (0x10000-SECTOR_SIZE)) )                      // would go out of bounds
    {
       // DMA would run into I/O which is not possible, only RAM works
-      ram[job_address] = 0xF1;
+      ram[internaldrive_job] = 0xF1;
       internaldrive_job = 0;
       return;
    }
 
-   if( *lba >= 0x9000 ) // could also be if( *lba >= dhara_flash_size )
+   if( _lba >= 0x9000 ) // could also be if( *lba >= dhara_flash_size )
    {
       // only 36864 sectors are available
       // sectors up to 32767 are used with CP/M-fs
       // sectors 32768 to 36863 are only accessable via raw sector read write
-      ram[job_address] = 0xF2;
+      ram[internaldrive_job] = 0xF2;
       internaldrive_job = 0;
       return;
    }
 
-   switch( job_address & 7 )
+   switch( internaldrive_job & 7 )
    {
       case 4: // read
-         retval = dhara_flash_read( *lba, &ram[*mem] );
+         retval = dhara_flash_read( _lba, &ram[_mem] );
          break;
       case 5: // write
-         retval = dhara_flash_write( *lba, &ram[*mem] );
+         retval = dhara_flash_write( _lba, &ram[_mem] );
          intdrive_delayed_flush();
          break;
       case 7: // trim
-         retval = dhara_flash_trim( *lba );
+         retval = dhara_flash_trim( _lba );
          intdrive_delayed_flush();
          break;
       default:
-         internal_error( __FILE__, __LINE__, "unhandled switch", job_address );
+         internal_error( __FILE__, __LINE__, "unhandled switch", internaldrive_job );
          break;
    }
 
    if( retval )
    {
       // report error, do not continue
-      ram[job_address] = 0xF4;
+      ram[internaldrive_job] = 0xF4;
       internaldrive_job = 0;
       return;
    }
 
    // increment pointers
-   (*lba)++;
-   (*mem) += SECTOR_SIZE;
+   *(uint16_t*)&ram[MEM_ADDR_ID_LBA] = _lba + 1;
+   *(uint16_t*)&ram[MEM_ADDR_ID_MEM] = _mem + SECTOR_SIZE;
    // signalize that operation was completed successfully
-   ram[job_address] = 0x80;
+   ram[internaldrive_job] = 0x80;
 
    // alarm is done
    internaldrive_job = 0;
@@ -214,7 +199,7 @@ int info_internaldrive( char *buffer, size_t size )
       /*11*/ , dhara_strerror( dhara_info.read_errcode )
       /*12*/ , MEM_ADDR_ID_LBA, *lba
       /*13*/ , MEM_ADDR_ID_MEM, *mem
-      /*14*/ , lba_mem & 0xFFFF
-      /*15*/ , lba_mem >> 16
+      /*14*/ , _lba
+      /*15*/ , _mem
    );
 }

@@ -12,6 +12,8 @@
 
 #include <string.h>
 
+#define ACK_BIT   (0x80)
+
 /*
  * this is almost a rewrite of the timer code
  *
@@ -28,7 +30,6 @@
 // bit 3: cycle    ms/10
 
 const uint32_t timer_mask[2]     = { BUS_CONFIG_mask_irq, BUS_CONFIG_mask_nmi };
-const uint16_t timer_triggered_value[2] = { 0x0000, 0x8080 };
 const uint8_t  timer_triggered_mask[2]  = { 0x05, 0x0A };
 
 // bitmask of all timers
@@ -50,7 +51,7 @@ uint16_t timer_cache[4]          = { 0x0000, 0x0000, 0x0000, 0x0000 };
 static void set_state( uint8_t id, bool value )
 {
    // mask out relevant bits
-   id &= 0x0003;
+   id &= 0x03;
    // for indexed access
    bool nmi = id & 1;
 
@@ -61,6 +62,7 @@ static void set_state( uint8_t id, bool value )
       gpio_clr_mask( timer_mask[nmi] );
       // remember triggered id in bitfield
       timer_triggered |= (1 << id);
+      ram[MEM_ADDR_TIMERS_ACK+id] |= ACK_BIT;
    }
    else
    {
@@ -72,11 +74,8 @@ static void set_state( uint8_t id, bool value )
          // no -> clear interrupt
          gpio_set_mask( timer_mask[nmi] );
       }
+      ram[MEM_ADDR_TIMERS_ACK+id] &= ~ACK_BIT;
    }
-   // set both bytes of timer registers (lo/hi)
-   *(uint16_t*)&ram[MEM_ADDR_TIMERS | (id >> 1)] =
-      // with a value of $80 for each byte at once
-      timer_triggered_value[value];
 }
 
 
@@ -100,6 +99,39 @@ static bool callback_timer_ms( repeating_timer_t *t )
       t->user_data = 0;
    }
    return repeat;
+}
+
+
+static void io_timer_setup( uint8_t config, uint8_t value )
+{
+   uint32_t id          = config >> 1;
+   bool highbyte        = config & 0x01;
+   repeating_timer_t *t = &timer_ms[id];
+
+   // the following code is only for handling writes
+   // since it's a write only, also clear out state preparing for next read
+   // will be set to $80 by the event handler
+   if( highbyte )
+   {
+      timer_cache[id] = (timer_cache[id] & 0x00FF) | (value << 8);
+   }
+   else
+   {
+      timer_cache[id] = (timer_cache[id] & 0xFF00) | value;
+   }
+
+   // make sure timer is stopped before (re)starting
+   cancel_repeating_timer( t );
+   t->user_data = 0; // indicate disabled timer
+
+   if( timer_cache[id] && highbyte )
+   {
+      add_repeating_timer_us( -100 * timer_cache[id], callback_timer_ms,
+                              (void*)(id+1), t );
+   }
+
+   // clear acknoledge flag for later read
+   set_state( id, false );
 }
 
 
@@ -140,58 +172,26 @@ void timers_reset()
    memset( &timer_cache[0],        0, sizeof( timer_cache ) );
    memset( &timer_ms[0],           0, sizeof( timer_ms ) );
    memset( &timer_remaining_us[0], 0, sizeof( timer_remaining_us ) );
+   /* expecting $DF00-$DF7F to be zeroed */
 }
 
 
-void io_irq_timer_w( uint32_t in )
+void io_irq_timer_repeat_w( uint32_t in, uint16_t address, uint8_t data )
 {
-   // config bits (decoded from address)
-   //           0        1
-   // bit 0: lobyte   hibyte
-   // bit 1: irq      nmi
-   // bit 2: repeat   oneshot
-   uint8_t config = in & 0x07;
-   bool highbyte  = in & 0x01;
-   bool rw        = (in >> 24) & 1;
-   uint32_t id    = config >> 1;
-   repeating_timer_t *t = &timer_ms[id];
-   uint8_t value  = ram[in & 0xFFFF];
+   io_timer_setup( address & 0x03, data );
+}
 
-   // it make sense to clear out memory here:
-   // read: after an acknoledge it should be $00
-   // write: since it's write only, the state must be cleared out preparing
-   //        for next read (will be set to $80 by the event handler)
-   if( rw )
-   {
-      // after reading interrupt clear is all we need
-      set_state( id, false );
-      return;
-   }
 
-   // the following code is only for handling writes
-   // since it's a write only, also clear out state preparing for next read
-   // will be set to $80 by the event handler
-   if( highbyte )
-   {
-      timer_cache[id] = (timer_cache[id] & 0x00FF) | (value << 8);
-   }
-   else
-   {
-      timer_cache[id] = (timer_cache[id] & 0xFF00) | value;
-   }
+void io_irq_timer_oneshot_w( uint32_t in, uint16_t address, uint8_t data )
+{
+   io_timer_setup( 0x04 | (address & 0x03), data );
+}
 
-   // make sure timer is stopped before (re)starting
-   cancel_repeating_timer( t );
-   t->user_data = 0; // indicate disabled timer
 
-   if( timer_cache[id] && highbyte )
-   {
-      add_repeating_timer_us( -100 * timer_cache[id], callback_timer_ms,
-                              (void*)(id+1), t );
-   }
-
-   // clear flag for later read
-   set_state( id, false );
+void io_irq_timer_ack_w( uint32_t in, uint16_t address, uint8_t data )
+{
+   // sanitizing address to id will be done within set_state()
+   set_state( address, false );
 }
 
 
