@@ -49,6 +49,9 @@ vt100:
    pha
    lda   #$14           ; save page $0200
    sta   XRAMSW
+:
+   lda   XRAMSW         ; XRAMSW needs a bit to settle, but it's accessed
+   bne   :-
    pla
    cpy   #VT100_CPOS_GET
    bcs   @simple
@@ -182,6 +185,9 @@ vt100_getreply:
 vt100_done:
    lda   #$24           ; restore page $0200
    sta   XRAMSW
+:
+   lda   XRAMSW         ; XRAMSW needs a bit to settle, but it's accessed
+   bne   :-
    ldx   BRK_SX         ; since we can be also called via JSR
    lda   BRK_SA         ; restore registers here as well
    rts

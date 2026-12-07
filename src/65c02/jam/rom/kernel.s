@@ -58,6 +58,8 @@ _mon_nmi:
 
 .segment "CODE"
 
+; reset routine must be running with NMOS as common basis
+.P02
 reset:
    cld                  ; only required for "soft reset"
    sei                  ; no IRQs used in kernel
@@ -65,6 +67,10 @@ reset:
    .byte $e2,$30        ; an 65816 will set MX to 8 bit (SEP #$30)
                         ; everything else does NOP #$30
                         ; (well 65CE02 will do an LDA ($30,S),Y)
+
+   lda   #$01
+   sta   UARTCF         ; reset USB UART configuration
+
    ldx   #$07
 :
    lda   vectab,x
@@ -74,30 +80,45 @@ reset:
 
    txs                  ; initialize stack to $FF
 
-   lda   #$01
-   sta   UARTCF         ; reset USB UART configuration
-   ; multi purpose routine
-   ; - set Z=$00 on 65CE02 in soft reset
-   ; - detect 6502 from CMOS variants
-   ; not bad for 7 bytes
-   lda   #$00           ; can't use dec here, because could be NMOS6502 here...
-   .byte $4b            ; 65CE02: taz -> make sure, sta (zp),z works like sta (zp)
-                        ; 65(S)C02: nop
-                        ; 65816: phk (push program bank) -> like nop, but moves SP
-                        ; 6502: ALR #im
-   dec                  ; 65C02 opcode that is an argument ($3a) of $4b/ALR# on 6502
-   txs                  ; fix for 65816's phk, txs doesn't change flags
-   bne   cmos6502       ; no NMOS 6502, continue with initialization
+   ; instead of trying to detect the CPU here, rely on the CPU dectection
+   ; core that was rung before
+   ; code here needs to be run on NMOS 6502 Rev.A, as this is the "lowest"
+   lda   CPUID
+   and   #$7f           ; set to 2MHz mode (only bit 7 is relevant)
+   sta   CPUID
+   ldx   #<(cpunames-knownids)
+:
+   dex
+   beq   :+
+   cmp   knownids,x
+   bne   :-
+:
+   txa
+   asl
+   lda   cpuinits+1,x
+   pha
+   lda   cpuinits+0,x
+   pha
+   txa
+   asl
+   asl
+   tax
+   jsr   PRINT
+   .byte 10,"Sorbus JAM V", SORBUS_JAM_VERSION, ": 65",0
 
-   ; set NMI and IRQ to something more useful for NMOS 6502
-   lda   #<nmosirq
-   sta   UVNMI+0
-   sta   UVIRQ+0
-   lda   #>nmosirq
-   sta   UVNMI+1
-   sta   UVIRQ+1
+   ldy   #$04
+:
+   lda   cpunames,x
+   beq   :+
+   jsr   CHROUT
+   inx
+   dey
+   bne   :-
+:
+   lda   #$0a
+   jmp   CHROUT      ; jsr+rts rolled into one to jump to init via stack
 
-@no65c02loop:
+init_nmos6502:
    jsr   PRINT
    .byte 13, "NMOS 6502 not supported, 2) for NMOS toolkit ", 0
 :
@@ -107,25 +128,56 @@ reset:
    bne   :-
    jsr   CHRIN
    cmp   #'2'
-   bne   @no65c02loop
+   bne   init_nmos6502
 
    lda   #$01
    jmp   boota
 
-nmosirq:
-   ;cld                  ; would be useful with NMOS, if doing more than return
-   sta   TRAP
-   rti
+.P816
+init_65816:
+   ; make sure all registers are initialized
+   ; switch to native mode and 16-bit mode
+   clc
+   xce
+   rep   #$30
+.A16
+.I16
 
-; NMOS 6502 compatible code end
+   ; set stack to 8-bit mode equivalent in 16-bit mode
+   lda   #$01ff
+   tcs
 
-cmos6502:
-   sec
-   .byte $fb            ; XCE on 65816 -> set emulated mode
+   ; clear out registers, so upper nibbles are also initialized
+   lda   #$0000
+   tax
+   tay
+   ; set direct page to $0000 as in emulation mode
+   tcd
 
-   ; set speed down to 2MHz
-   stz   CPUID
+   ; switch back to 8-bit mode
+   sep   #$31
+.A8
+.I8
 
+   ; also clear out data bank register
+   pha
+   pld
+
+   ; switch back to emulation mode
+   ;sec                 ; done with the sep
+   xce
+   bra   init_65c02
+
+; 65CE02 gets a bit of special treatment
+.P4510
+init_65ce02:
+   ldy   #$01
+   tys
+   ldz   #$00
+   ; fall through for 65c02 init
+
+.PC02
+init_65c02:
    ; TODO: reset fb32x32 without destroying memory
    lda   #$00
    ldx   #$CC
@@ -137,8 +189,7 @@ cmos6502:
 @iloop:
    jsr   PRINT          ;       2         3         4         5         6         7         8
    ;         12345678901234567890123456789012345678901234567890123456789012345678901234567890
-   .byte 10,"Sorbus JAM V", SORBUS_JAM_VERSION
-   .byte                    ": 1-4)Bootsector, 0)Exec RAM @ $E000,"
+   .byte 10,"Reset Options: 1-4)Bootsector, 0)Exec RAM @ $E000,"
    .byte 10,"F)ilebrowser, B)ASIC, System M)onitor, T)IM, W)ozMon?",10,0
 :
    jsr   chrinuc        ; wait for keypress and make it uppercase
@@ -281,7 +332,7 @@ bootfailed:
    and   #$c0
    cmp   #$40           ; trying to boot NMOS toolkit?
    beq   :+
-   jmp   cmos6502       ; no, go to message
+   jmp   init_65c02     ; no, go to message
 :
    jsr   PRINT
    .byte ", dropping to WozMon",10,0
@@ -332,6 +383,12 @@ brkjump:
 
 @user:
    jmp   (UVBRK)
+
+.if 0
+@mon_brk:
+   stz   TRAP
+   jmp   mon_brk
+.endif
 
 .segment "DATA"
 
@@ -605,6 +662,25 @@ bankjmp:
 
 
 .segment "DATA"
+
+knownids:
+   .byte $00,$01,$02,$06,$0E,$12,$21
+cpunames:
+   .byte "??",0,0
+   .byte "02",0,0
+   .byte "SC02"
+   .byte "C02",0
+   .byte "CE02"
+   .byte "816",0
+   .byte "02RA"
+cpuinits:
+   .word init_nmos6502-1
+   .word init_nmos6502-1
+   .word init_65c02-1
+   .word init_65c02-1
+   .word init_65ce02-1
+   .word init_65816-1
+   .word init_nmos6502-1
 
 fb32x32defaults:
    .byte $00,$00,$1f,$1f,$1f,$00,$00 ; fbX,fbY,width,height,step,tcol,colmap

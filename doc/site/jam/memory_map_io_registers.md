@@ -59,16 +59,32 @@
    instruction
 - $DF01: (S) trap: stop CPU and jump into debugging console
 - $DF02: (R) random value
-- $DF03: (W) swap out pages $00-$03:
+- $DF03-$DF06: reserved for future use
+- $DF07: UART config:
+    - bit 0: enable crlf conversion
+    - bit 1: enable flow control (removed due to rework)
+    - bit 2-3: select auto UTF-8 conversion
+        - 00: off
+        - 01: standard Sorbus conversion (not fully defined yet)
+        - 10: reserved
+        - 11: reserved
+    - bit 6: overflow in output uart fifo occurred (will be cleared on read)
+    - bit 7: overflow in input uart fifo occurred (will be cleared on read)
+- $DF08: (R) UART in queue read
+- $DF09: (R) serial in queue size (up to 250, 255: error)
+- $DF0A: (W) serial out queue write
+- $DF0B: (R) serial out queue size (up to 127, >127: error)
+- $DF0C: (W) swap out pages $00-$03:
     - lower four bits contain banks,
     - bits 4,5 define mode:
         - $0x --> nothing
         - $1x --> store
         - $2x --> read
         - $3x --> swap
-    - bits 6,7 are reserved for future usage
+    - bits 6,7 are reserved for future usage, polling for completion is
+      recommended
     - value is set back to $00, once action is completed
-- $DF04: (R) CPU capabilities
+- $DF0D: (R) CPU capabilities
     - using bit set to indicate CPU features:
         - $01: NMOS
         - $02: CMOS
@@ -87,21 +103,7 @@
         - $80: $00 = 2MHz (default) / $80 = 3MHz (overclocked)
      - When riting to this register, only $80 will be honored, the rest
        will be restored
-- $DF05-$DF0A: reserved for future use
-- $DF0B: UART config:
-    - bit 0: enable crlf conversion
-    - bit 1: enable flow control (removed due to rework)
-    - bit 2-3: select auto UTF-8 conversion
-        - 00: off
-        - 01: standard Sorbus conversion (not fully defined yet)
-        - 10: reserved
-        - 11: reserved
-    - bit 6: overflow in output uart fifo occurred (will be cleared on read)
-    - bit 7: overflow in input uart fifo occurred (will be cleared on read)
-- $DF0C: (R) UART in queue read
-- $DF0D: (R) serial in queue size (up to 250, 255: error)
-- $DF0E: (W) serial out queue write
-- $DF0F: (R) serial out queue size (up to 127, >127: error)
+- $DF0E-$DF0F: reserved for future use
 
 ### Internal Drive ($DF10-$DF17)
 

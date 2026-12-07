@@ -381,6 +381,10 @@ dmafile:
 setupsave:
    lda   #$14           ; save page $0200
    sta   XRAMSW
+:
+   lda   XRAMSW         ; XRAMSW needs a bit to settle, but it's accessed
+   bne   :-
+
    clc                  ; subtract one more, assuming end address is + 1
    lda   cpm_eaddr+0
    sbc   cpm_saddr+0
@@ -538,7 +542,10 @@ setupsave:
    clc
 @restore200:
    lda   #$24           ; restore page $0200
-   sta   XRAMSW
+   sta   XRAMSW         ; swap will take a few cycles
+:
+   lda   XRAMSW         ; XRAMSW needs a bit to settle, but it's accessed
+   bne   :-
    rts
 
 ;-------------------------------------------------------------------------
@@ -835,3 +842,5 @@ badfnchars_size = * - badfnchars
 .out "   ==================="
 .out .sprintf( "   CP/M fs size: $%04x", * - cpmname )
 .out "   ==================="
+
+.assert  IDREAD     = $DF14,   error, "IDREAD at wrong address"

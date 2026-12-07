@@ -115,6 +115,13 @@ _isbrk:
    dec   TMP16+1
 :
    dec   TMP16+0
+   ; this part sanitizes IRQ for 65CE02
+   clc                  ; make sure that branch is taken by 65C02 and 65816
+   .byte $c2,$00        ; 65CE02: CPZ #$00, 65C02 NOP #$00, 65816 REP #$00
+   bcc   :+             ; branch taken by 65CE02, if Z=$00 and all others
+   .byte $a3,$00        ; 65CE02: LDZ #$00 <- Z=$00 if Z was >$00
+:
+   ; end
    lda   (TMP16)        ; finally get BRK operand!
                         ; needs to be read without bank change
    sta   ASAVE          ; misuse asave to store BRK operand for user handler

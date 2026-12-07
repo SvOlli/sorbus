@@ -14,7 +14,7 @@ digraph D {
    CLOCK_HIGH        [ shape="rectangle" label="CLOCK HIGH" ]
    CLOCK_HIGH -> SETUP
 
-   SETUP             [ shape="rectangle" label="@0 +6\nSetup registers" ]
+   SETUP             [ shape="rectangle" label="@0 +6\nSetup registers\nread GPIO @4" ]
    SETUP -> IS_READ_WRITE
 
    IS_READ_WRITE     [ shape="oval" label="@6 +2\nread or write?" ]

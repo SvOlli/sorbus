@@ -39,7 +39,7 @@
 #endif
 
 @ define first byte in internal I/O page that should not trigger the FIFO
-#define FIFO_TRIGGER_BOUNDRY_READ   0x0D
+#define FIFO_TRIGGER_BOUNDRY_READ   0x09
 #define FIFO_TRIGGER_BOUNDRY_WRITE  0x2C
 #define NUMBER_OF_BANKS             0x05
 

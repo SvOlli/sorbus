@@ -23,23 +23,24 @@
 
 // ids for the event queue
 #define META_BASE                (0x04000000)
-#define META_MAGICKEY            (META_BASE  |   0x0001)
+#define META_MAGIC_KEY           (META_BASE  |   0x0001)
 #define META_TRAP                (META_BASE  |   0x0002)
 #define META_WATCHDOG            (META_BASE  |   0x0003)
-#define META_INTERROR            (META_BASE  |   0x0004)
+#define META_INTERNAL_ERROR      (META_BASE  |   0x0004)
+#define META_FIFO_OVERFLOW       (META_BASE  |   0x0005)
 
 #define MEM_ADDR_BANK            (0xDF00)
-#define MEM_ADDR_SBCID           (0xDF01)
 #define MEM_ADDR_TRAP            (0xDF01)
 #define MEM_ADDR_RANDOM          (0xDF02)
-#define MEM_ADDR_XRAMSW          (0xDF03)
-#define MEM_ADDR_CPUID           (0xDF04)
 
-#define MEM_ADDR_UART_CONTROL    (0xDF0B)
-#define MEM_ADDR_UART_READ       (0xDF0C)
-#define MEM_ADDR_UART_READ_SIZE  (0xDF0D)
-#define MEM_ADDR_UART_WRITE      (0xDF0E)
-#define MEM_ADDR_UART_WRITE_SIZE (0xDF0F)
+#define MEM_ADDR_UART_CONTROL    (0xDF07)
+#define MEM_ADDR_UART_READ       (0xDF08)
+#define MEM_ADDR_UART_READ_SIZE  (0xDF09)
+#define MEM_ADDR_UART_WRITE      (0xDF0A)
+#define MEM_ADDR_UART_WRITE_SIZE (0xDF0B)
+
+#define MEM_ADDR_XRAMSW          (0xDF0C)
+#define MEM_ADDR_CPUID           (0xDF0D)
 
 #define MEM_ADDR_INT_DRIVE       (0xDF10)
 #define MEM_ADDR_ID_LBA          (MEM_ADDR_INT_DRIVE + 0)
@@ -161,8 +162,9 @@ void internal_error_clear();
 // misc.c
 void misc_reset();
 void io_irq_random_r( uint32_t in, uint16_t address, uint8_t data );
-void io_irq_misc0_w( uint32_t in, uint16_t address, uint8_t data );
-void io_irq_misc1_w( uint32_t in, uint16_t address, uint8_t data );
+void io_irq_misc_00_w( uint32_t in, uint16_t address, uint8_t data );
+void io_irq_misc_04_w( uint32_t in, uint16_t address, uint8_t data );
+void io_irq_misc_0c_w( uint32_t in, uint16_t address, uint8_t data );
 int info_sysvectors( char *buffer, size_t size );
 
 // reset.c

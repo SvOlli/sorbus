@@ -37,15 +37,6 @@ void console_set_uart( uint8_t data )
 //
 
 
-void io_irq_uart_ctrl_w( uint32_t in, uint16_t address, uint8_t data )
-{
-   if( (address & 0x03) == (MEM_ADDR_UART_CONTROL & 0x03) )
-   {
-      console_set_uart( data );
-   }
-}
-
-
 void io_irq_uart_write_w( uint32_t in, uint16_t address, uint8_t data )
 {
    if( (address & 0x03) == (MEM_ADDR_UART_WRITE & 0x03) )

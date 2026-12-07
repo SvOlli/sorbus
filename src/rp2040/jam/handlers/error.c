@@ -38,7 +38,7 @@ void internal_error( const char *file, int line,
    _value = value;
    if( _message && *_message && (*message != ' ') )
    {
-      bus_stop_cause = META_INTERROR;
+      bus_stop_cause = META_INTERNAL_ERROR;
    }
 }
 

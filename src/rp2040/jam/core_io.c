@@ -43,10 +43,10 @@ bool console_flowcontrol_enabled;
 
 // sliced up to handle areas of 4 bytes
 const io_post_func_t irq_write_handlers[16] = {
-   io_irq_misc0_w,         // $df00-$df03: misc like bank, trap, rnd, etc.
-   io_irq_misc1_w,         // $df04-$df07: continued
-   io_irq_uart_ctrl_w,     // $df08-$df0b: UART control register
-   io_irq_uart_write_w,    // $df0c-$df0f: UART data and data direction
+   io_irq_misc_00_w,       // $df00-$df03: misc like bank, trap, rnd, etc.
+   io_irq_misc_04_w,       // $df04-$df07: cont'ed, UART control register
+   io_irq_uart_write_w,    // $df08-$df0b: UART data and data direction
+   io_irq_misc_0c_w,       // $df0c-$df0f: XRAMSW, CPUID
 
    0,                      // $df10-$df13: internal drive data registers
    io_irq_intdrive_w,      // $df14-$df17: internal drive strobe registers
@@ -70,20 +70,20 @@ const io_post_func_t irq_read_handlers[16] = {
    0,                      // $df00: bank
    0,                      // $df01: trap
    io_irq_random_r,        // $df02: random
-   0,                      // $df03: xramsw
-   0,                      // $df04: cpu capabilities
+   0,                      // $df03: reserverd
+   0,                      // $df04: reserverd
    0,                      // $df05: reserverd
    0,                      // $df06: reserverd
-   0,                      // $df07: reserverd
-   0,                      // $df08: reserverd
-   0,                      // $df09: reserverd
-   0,                      // $df0a: reserverd
-   io_irq_uart_ctrl_r,     // $df0b: UART config
-   io_irq_uart_read_r,     // $df0c: UART read
+   io_irq_uart_ctrl_r,     // $df07: reserverd
+   io_irq_uart_read_r,     // $df08: UART read
    // everything below here will not be sent via FIFO
-   0,                      // $df0d: UART read queue size
-   0,                      // $df0e: UART write
-   0                       // $df0f: UART write queue size
+   0,                      // $df09: UART read queue size
+   0,                      // $df0a: UART write
+   0,                      // $df0b: UART write queue size
+   0,                      // $df0c: XRAMSW
+   0,                      // $df0d: cpu capabilities
+   0,                      // $df0e: reserverd
+   0                       // $df0f: reserverd
 };
 
 
@@ -97,7 +97,7 @@ void fifo_irq_handler()
       if( in & 0x80000000 )
       {
          ++multicore_fifo_overflow_counter;
-         bus_stop_cause = META_INTERROR;
+         bus_stop_cause = META_FIFO_OVERFLOW;
       }
       //0xFF80 >> 7 = 0x01FF, 0xDF00 >> 7 = 0x01BE
       if( ((in >> 7) & 0x01FF) == 0x01BE )
@@ -240,7 +240,7 @@ static inline void console_65c02()
                else if( in2 == '\\' )
                {
                   // only trigger on double keypress
-                  bus_stop_cause = META_MAGICKEY;
+                  bus_stop_cause = META_MAGIC_KEY;
                }
                else
                {
@@ -250,7 +250,7 @@ static inline void console_65c02()
             }
             else if( in == 0x1d ) // 0x1d = CTRL+]
             {
-               bus_stop_cause = META_MAGICKEY;
+               bus_stop_cause = META_MAGIC_KEY;
             }
             else
             {
@@ -326,7 +326,7 @@ static inline void console_rp2040()
 
    switch( bus_stop_cause )
    {
-      case META_MAGICKEY:
+      case META_MAGIC_KEY:
          invoke = "magic key combo";
          break;
       case META_TRAP:
@@ -335,8 +335,11 @@ static inline void console_rp2040()
       case META_WATCHDOG:
          invoke = "watchdog";
          break;
-      case META_INTERROR:
+      case META_INTERNAL_ERROR:
          invoke = "internal error";
+         break;
+      case META_FIFO_OVERFLOW:
+         invoke = "FIFO overflow";
          break;
       default:
          break;

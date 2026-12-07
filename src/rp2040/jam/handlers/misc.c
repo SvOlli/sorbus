@@ -55,11 +55,11 @@ static int64_t scratch_mem_action( __unused alarm_id_t id,
    // 2: use page $0200
    // 3: use page $0300
    // 4+5: $00 nothing, $10 save, $20 restore, $30 swap
-   // 6: unused
-   // 7: read-only: $80 copy still in progress, $00 done
+   // 6+7: unused
 
    // not accessable RAM is used as scratch memory:
    // $D000-$D3FF 1k of scratch RAM, can be copied from/to $0000-$03FF
+   // still visible in meta menu @ $D000
    uint32_t flags = (uint32_t)user_data;
    int i;
 
@@ -121,7 +121,7 @@ void io_irq_random_r( uint32_t in, uint16_t address, uint8_t data )
 }
 
 
-void io_irq_misc0_w( uint32_t in, uint16_t address, uint8_t data )
+void io_irq_misc_00_w( uint32_t in, uint16_t address, uint8_t data )
 {
    switch( address & 0x03 )
    {
@@ -129,18 +129,33 @@ void io_irq_misc0_w( uint32_t in, uint16_t address, uint8_t data )
       case (MEM_ADDR_TRAP & 0x03): // trap
          bus_stop_cause = META_TRAP;
          break;
-      case (MEM_ADDR_XRAMSW & 0x03): // swap pages
-         scratch_mem_alarm = add_alarm_in_us( 2, scratch_mem_action,
-                                              (void*)(uint32_t)data, true );
+      default:
          break;
    }
 }
 
 
-void io_irq_misc1_w( uint32_t in, uint16_t address, uint8_t data )
+void io_irq_misc_04_w( uint32_t in, uint16_t address, uint8_t data )
 {
    switch( address & 0x03 )
    {
+      case (MEM_ADDR_TRAP & 0x03): // uart config write handled here
+         console_set_uart( data );
+         break;
+      default:
+         break;
+   }
+}
+
+
+void io_irq_misc_0c_w( uint32_t in, uint16_t address, uint8_t data )
+{
+   switch( address & 0x03 )
+   {
+      case (MEM_ADDR_XRAMSW & 0x03): // swap pages
+         scratch_mem_alarm = add_alarm_in_us( 2, scratch_mem_action,
+                                              (void*)(uint32_t)data, true );
+         break;
       case (MEM_ADDR_CPUID & 0x03): // cpu feature
          // just overwrite so it can't be modified for a longer time
          ram[MEM_ADDR_CPUID] = (data & 0x80) | cpufeatures[cputype];

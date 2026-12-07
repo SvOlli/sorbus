@@ -20,22 +20,23 @@ BANK   := $DF00     ; ROM bank
 SBCID  := $DF01     ; (R) version information
 TRAP   := $DF01     ; (S) output debug messages and drop to meta mode
 RANDOM := $DF02     ; (R) get a random value
-XRAMSW := $DF03     ; (W) save/restore/swap pages $00-$03
+UARTCF := $DF07     ; config: bit 0: turn on/off crlf conversion
+                    ;         bit 1: turn on/off flow control
+                    ;         bit 2-3: select UTF-8 charset conversion
+                    ;         bit 7: patch BIOS to use VGAterm(?)
+UARTRD := $DF08     ; (R) read from serial input queue (read only)
+UARTRS := $DF09     ; (R) get serial input queue size (read only, up to 127, >127: error)
+UARTWR := $DF0A     ; (W) write to serial output queue (write only)
+UARTWS := $DF0B     ; (R) get serial output queue size (read only, up to 127, >127: error)
+XRAMSW := $DF0C     ; (W) save/restore/swap pages $00-$03
                     ; bits 0-3 -> pages 0-3 affected
                     ; $40 RAM -> buffer, $80 RAM <- buffer, $c0 RAM <-> buffer
-CPUID  := $DF04     ; (R) CPU features:
+CPUID  := $DF0D     ; (R) CPU features:
                     ; $01 NMOS, $02 CMOS, $04 BIT (RE)SET, $08 Z reg, $10 16 bit
                     ; known CPUs:
                     ; $01 6502, $02 65SC02, $06 65C02, $0E 65CE02, $12 65816
                     ; $21 6502 Rev.A (no ROR)
-UARTCF := $DF0B     ; config: bit 0: turn on/off crlf conversion
-                    ;         bit 1: turn on/off flow control
-                    ;         bit 2-3: select UTF-8 charset conversion
-                    ;         bit 7: patch BIOS to use VGAterm(?)
-UARTRD := $DF0C     ; (R) read from serial input queue (read only)
-UARTRS := $DF0D     ; (R) get serial input queue size (read only, up to 127, >127: error)
-UARTWR := $DF0E     ; (W) write to serial output queue (write only)
-UARTWS := $DF0F     ; (R) get serial output queue size (read only, up to 127, >127: error)
+                    ; $80 is writeable: $80=3MHz $00=2MHz
 
 IDBASE := $DF10     ; internal drive
 IDLBAL := IDBASE+$0 ; LBA low
