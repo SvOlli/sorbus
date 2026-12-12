@@ -104,7 +104,7 @@ reset:
    asl
    tax
    jsr   PRINT
-   .byte 10,"Sorbus JAM V", SORBUS_JAM_VERSION, ": 65",0
+   .byte 10,10,"Sorbus JAM V", SORBUS_JAM_VERSION, ": 65",0
 
    ldy   #$04
 :

@@ -96,7 +96,7 @@ digraph D {
    IS_RDY -> IS_FIFO_TRIGGER [ label="+0\nRDY=1" color="green" ]
    IS_RDY -> NO_LOG [ label="+1\nRDY=0" color="red" ]
 
-   IS_FIFO_TRIGGER   [ shape="oval" label="@3 +2\nFIFO marker in R6 set?" ]
+   IS_FIFO_TRIGGER   [ shape="oval" label="@3 +2\nFIFO marker set?" ]
    IS_FIFO_TRIGGER -> TRIGGER_FIFO [ label="+0\nr6 = 0" color="green" ]
    IS_FIFO_TRIGGER -> NO_FIFO_TRIGGER [ label="+1\nr6 ≠ 0" color="red" ]
 
@@ -106,13 +106,13 @@ digraph D {
    NO_FIFO_TRIGGER   [ shape="rectangle" label="@6 +4\ndelay" ]
    NO_FIFO_TRIGGER -> COUNTER_LOG [ label="+2" color="red" ]
 
-   COUNTER_LOG       [ shape="rectangle" label="@12 +11\ncounter & log" ]
+   COUNTER_LOG       [ shape="rectangle" label="@12 +16\ntrap\ncounter & log" ]
    COUNTER_LOG -> LOOP_BACK
 
-   NO_LOG            [ shape="rectangle" label="@4 +17\ndelay" ]
+   NO_LOG            [ shape="rectangle" label="@4 +22\ndelay" ]
    NO_LOG -> LOOP_BACK [ label="+2" color="red" ]
 
-   LOOP_BACK         [ shape="rectangle" label="@23 +8\ndelay\nloop\ndata bus direction" ]
+   LOOP_BACK         [ shape="rectangle" label="@28 +3\nloop\ndata bus direction" ]
    LOOP_BACK -> CLOCK_HIGH
 
    { rank=same; DELAY_W_D000; DELAY_W_DF00; DELAY_W__DF00; BANKSWITCH; }

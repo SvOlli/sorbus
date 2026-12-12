@@ -212,6 +212,8 @@ bus_run_asm:
 
    b     .L_main_loop
 
+.L_delay_22:
+   nop                                       @ 1cy
 .L_delay_21:
    nop                                       @ 1cy
 .L_delay_20:
@@ -498,7 +500,7 @@ bus_run_asm:
 @ assumption: r3 = 65C02 CLK mask
 @ assumption: r8 = r11 --> trigger fifo
 
-   @ prepare RDY mask for clock high phase
+   @ RDY = low --> no logging
    lsls  r7, r3, #1                          @ 1cy
    ands  r7, r0                              @ 1cy
    beq   .L_no_rdy                           @ 1cy --> 4cy
@@ -601,8 +603,8 @@ bus_run_asm:
 @ =========================================================================
 @ --> 4cy
 .L_no_rdy:
-   delay 17                                  @ 17cy
-   b     .L_skip_logging                     @ 2cy --> 23cy
+   delay 22                                  @ 22cy
+   b     .L_skip_logging                     @ 2cy --> 28cy
 
 @ --> 6cy
 .L_no_multicore_fifo:

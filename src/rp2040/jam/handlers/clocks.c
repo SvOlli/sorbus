@@ -74,6 +74,12 @@ void info_cyclecount( char *buffer, size_t size )
 }
 
 
+void watchdog_set_remain( uint32_t ms )
+{
+   watchdog_remain = ms;
+}
+
+
 void watchdog_freeze()
 {
    if( watchdog_alarm > 0 )

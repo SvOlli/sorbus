@@ -404,10 +404,15 @@ static inline void console_rp2040()
       move( 12, 2 );
       addstr( "?)System Info, Cy)clecount" );
       move( 14, 2 );
-      addstr( "C)ontinue, R)eset ? " );
+      addstr( "C)ontinue, with W)atchdog, R)eset ? " );
 
-      in = toupper( getchar() );
-      switch( in )
+      do
+      {
+         gpio_clr_mask( bus_config.mask_rdy );
+         in = getchar_timeout_us( 10000 );
+      }
+      while( in == PICO_ERROR_TIMEOUT );
+      switch( toupper( in ) )
       {
          case '!':
             mcurses_titlebox( true, MC_TEXT_CENTER, MC_TEXT_CENTER,
@@ -521,7 +526,11 @@ static inline void console_rp2040()
          case 'R':
             multicore_fifo_overflow_counter = 0;
             system_reset( false );
-            /* slip through, as reset also leaves */
+            leave = true;
+            break;
+         case 'W':
+            watchdog_set_remain( 1500 );
+            /* fall through */
          case 'C':
             leave = true;
             break;
@@ -557,7 +566,6 @@ void io_run()
       /* switching between modes will be handled by leaving */
       gpio_set_mask( bus_config.mask_rdy );
       console_65c02();
-      gpio_clr_mask( bus_config.mask_rdy );
       console_rp2040();
    }
 }

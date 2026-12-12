@@ -99,7 +99,7 @@ clean:
 	make -C $(CC65_SDK_DIR) clean
 
 distclean:
-	$(RM) $(RELEASE_ARCHIVE) $(BUILD_DIR) make.log cmake.log $(cc65_sdk_deps)
+	$(RM) $(RELEASE_ARCHIVE) $(BUILD_DIR) make.log cmake.log $(cc65_sdk_deps) $(SRC_DIR)/build
 	make -C $(CC65_SDK_DIR) EXPORT_DIR=../src/bin/cpm/10 clean
 
 $(PICO_SDK_PATH)/README.md:

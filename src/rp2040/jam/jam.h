@@ -144,6 +144,7 @@ int info_watchdog( char *buffer, size_t size );
 void info_cyclecount( char *buffer, size_t size );
 void watchdog_freeze();
 void watchdog_unfreeze();
+void watchdog_set_remain( uint32_t ms );
 void io_irq_watchdog_w( uint32_t in, uint16_t address, uint8_t data );
 void io_irq_cyclecount_w( uint32_t in, uint16_t address, uint8_t data );
 

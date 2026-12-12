@@ -139,7 +139,7 @@ timstart:
    cli                  ; enable ints
    txa
    tay
-   int   $00            ; TIM repurposes Sorbus user interrupt vector
+   int   $80            ; TIM repurposes Sorbus user interrupt vector
    jmp   ($FFFC)        ; continue with reset
 
 timvecs:

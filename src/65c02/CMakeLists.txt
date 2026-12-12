@@ -215,11 +215,16 @@ target_type(jam_forth jam_kernel)
 
 add_executable(jam_cpm_bootblock
    cpm/linkcpm.s
-   ../bin/cpm/CPM
-   ../bin/cpm/BDOS
    jam/rom/bios.s
    jam/rom/bios_stub.s
    )
+set(jam_cpm_binary_deliveries
+   "${CMAKE_CURRENT_SOURCE_DIR}/../bin/cpm/CPM"
+   "${CMAKE_CURRENT_SOURCE_DIR}/../bin/cpm/BDOS"
+   )
+set_source_files_properties(cpm/linkcpm.s PROPERTIES
+   OBJECT_DEPENDS "${jam_cpm_binary_deliveries}"
+)
 target_link_options(jam_cpm_bootblock PUBLIC
     # this structure prevents de-duplication
     "SHELL:--asm-args --large-alignment"
