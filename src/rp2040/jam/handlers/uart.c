@@ -85,6 +85,6 @@ void uart_reset()
 {
    fifo256_init( &uart_in_queue );
    fifo256_init( &uart_out_queue );
-   ram[MEM_ADDR_UART_CONTROL]    = 0x05;
+   ram[MEM_ADDR_UART_CONTROL]    = 0x01;
    console_set_uart( ram[MEM_ADDR_UART_CONTROL] );
 }

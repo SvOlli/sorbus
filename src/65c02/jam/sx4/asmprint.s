@@ -9,23 +9,17 @@
 
 .segment "CODE"
    ldx   #$00
-   ldy   #$00
 :
-   lda   labydat,y
+   lda   #$80
+:
    sta   TABLE,x
-   iny
-   cpy   #$0b
-   bcc   :+
-   ldy   #$00
-:
+   inc
+   cmp   #$8c
+   bcs   :--
    inx
-   bne   :--
+   bne   :-
 
 :
-   lda   #226
-   jsr   CHROUT
-   lda   #148
-   jsr   CHROUT
    ldx   RANDOM
    lda   TABLE,x
    jsr   CHROUT
@@ -33,6 +27,3 @@
    cmp   #$03
    bne   :-
    jmp   ($FFFC)
-
-labydat:
-   .byte 128,130,140,144,148,152,156,164,172,180,188

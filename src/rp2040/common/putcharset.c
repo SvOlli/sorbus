@@ -10,26 +10,26 @@
 
 uint16_t cs_to_cs16( uint8_t ch, uint8_t cs )
 {
-   uint16_t ch16;
+   /* cs >= 3 is UTF-8 passthrough */
+   if( (ch < 0x7f) || (cs > 2) )
+   {
+      return ch;
+   }
 
-   if( (cs > 0) && (ch == 0x7f) )
+   if( ch == 0x7f )
    {
-      ch16 = 0xFFFD;
+      return 0xFFFD;
    }
-   else if( (ch < 0x80) || (cs == 0) )
+
+   switch( cs )
    {
-      ch16 = ch;
+      case 0:
+         return sorbus_codepage[ch & 0x7F];
+      default:
+         /* filter out undefined charsets */
+         break;
    }
-   else
-   {
-      switch( cs )
-      {
-         default:
-            ch16 = sorbus_codepage[ch & 0x7F];
-            break;
-      }
-   }
-   return ch16;
+   return 0xFFFD;
 }
 
 
@@ -123,21 +123,14 @@ int cs_put_utf8( uint8_t ch, uint8_t cs )
 {
    int retval = 0;
 
-   if( (ch < 0x80) || (cs == 0) )
+   if( (ch < 0x80) || (cs >= 3) )
    {
       /* input data can be passed through */
       retval += putchar( ch );
    }
    else
    {
-      uint16_t ch16;
-
-      switch( cs )
-      {
-         default:
-            ch16 = sorbus_codepage[ch & 0x7F];
-            break;
-      }
+      uint16_t ch16 = cs_to_cs16( ch, cs );
 
       /* now, output multibyte sequence */
       if( ch16 < 0x800 )

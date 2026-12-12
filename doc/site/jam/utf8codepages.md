@@ -7,7 +7,8 @@ lower 128 characters are the same (the ASCII table). Codepage 0 is raw
 output, so the software has to create the multibyte sequences itself.
 The other codepages can output a multibyte character from just a single
 byte. The association of bytes to characters is stated below.
-## Codepage 1
+
+## Codepage 0
 
 | Char | UTF-8 | Glyph | Description |
 | ---- | ----- | ----- | ----------- |
@@ -142,10 +143,14 @@ byte. The association of bytes to characters is stated below.
 
 Still 15 glyphs to be defined.
 
+## Codepage 1
+
+As of now this codepage is not defined.
+
+| $80-$ff | 0xfffd | &#xfffd; | (to be defined) |
+
 ## Codepage 2
 
-Right now it is the same as codepage 1.
+As of now this codepage is not defined.
 
-## Codepage 3
-
-Right now it is the same as codepage 1.
+| $80-$ff | 0xfffd | &#xfffd; | (to be defined) |

@@ -5,8 +5,8 @@ Pressing `Ctrl+]` (or pressing the backslash `\` twice two time within
 0.15s) will get you in a "meta-mode"
 where the CPU stops. This mode can also be invoked by writing to address
 `$DF01` or programming the watchdog timer (see
-[Memory Map & I/O Registers](memory_map_io_registers.md#watchdog-df20-df23)
-addresses `$DF20-$DF23`). In any case the same meta menu is shown which
+[Memory Map & I/O Registers](memory_map_io_registers.md#watchdog-df24-df27)
+addresses `$DF24-$DF27`). In any case the same meta menu is shown which
 provides some information mostly intended for developers. A few entries
 there also relate to "monitor commands".
 
