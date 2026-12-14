@@ -2,7 +2,7 @@
 
 cd "$(dirname "${0}")"
 
-FIFO_W_END='$DF28'
+FIFO_W_END='$DF2C'
 FIFO_R_END='$DF0D'
 
 dot -Tpng >"site/images/$(basename "${0}" .dot).png" <<EOF
@@ -11,7 +11,7 @@ digraph D {
 
    rankdir = TB;
 
-   CLOCK_HIGH        [ shape="rectangle" label="CLOCK HIGH" ]
+   CLOCK_HIGH        [ shape="rectangle" label="CLOCK HIGH @31" ]
    CLOCK_HIGH -> SETUP
 
    SETUP             [ shape="rectangle" label="@0 +6\nSetup registers\nread GPIO @4" ]
@@ -89,7 +89,7 @@ digraph D {
 
    # logging, etc
 
-   CLOCK_LOW         [ shape="rectangle" label="CLOCK LOW" ]
+   CLOCK_LOW         [ shape="rectangle" label="CLOCK LOW @32" ]
    CLOCK_LOW -> IS_RDY
 
    IS_RDY            [ shape="oval" label="@0 +3\nis RDY set?" ]

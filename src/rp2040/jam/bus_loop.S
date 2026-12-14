@@ -125,7 +125,7 @@
 @  r6: scratch
 @  r7: scratch
 @  r8: marker for FIFO
-@  r9: constant #0x0000DF0D: 65C02 internal I/O read end
+@  r9: constant #0x0000DF09: 65C02 internal I/O read end
 @ r10: constant #0x0000D000: 65C02 I/O start
 @ r11: constant #0x0000DF00: 65C02 internal I/O start
 @ r12: constant #0x0000E000: 65C02 ROM start
@@ -135,7 +135,7 @@
 
 @ r8: =r10/$D000: no FIFO
 @     =r11/$DF00: FIFO
-@     =r9 /$DF0D: FIFO + TRAP (write to $DF01)
+@     =r9 /$DF09: FIFO + TRAP (write to $DF01)
 
 @ =========================================================================
 @ assembly code section
@@ -251,7 +251,8 @@ bus_run_asm:
 
 
 .L_main_loop:
-@ --> 31cy
+@ --> 30cy
+   @ r2 = 65C02 data bus mask
    @ data bus direction: read
    str   r2, [r4, #SIO_GPIO_OE_IN_OFFSET]    @ 1cy
 
@@ -279,6 +280,7 @@ bus_run_asm:
    @ should be accessed at 6cy
    ldr   r0, [r4, #SIO_GPIO_IN_OFFSET]       @ 1cy
    uxth  r1, r0                              @ 1cy
+                                             @ --> 6cy
 
    @ mask 65C02 R/W
    ands  r7, r0                              @ 1cy
@@ -299,9 +301,10 @@ bus_run_asm:
 @ -------------------------------------------------------------------------
    ldr   r5, romptr                          @ 2cy
    b     .L_dataoutput                       @ 2cy --> 16cy
-.L_read_l_e000:
+
    @ --> 13cy
-   cmp   r1, r9   @ #0xDF0D                  @ 1cy
+.L_read_l_e000:
+   cmp   r1, r9   @ #0xDF09                  @ 1cy
    bcs   .L_dataoutput                       @ 1cy --> 16cy
                                              @ --> 15cy
 
@@ -388,7 +391,7 @@ bus_run_asm:
    @ are we in the area for a fifo trigger?
    mov   r6, r11                             @ 1cy
    adds  r6, #FIFO_TRIGGER_BOUNDRY_WRITE     @ 1cy
-   cmp   r1, r6                              @ 1cy
+   cmp   r1, r6   @ #0xDF2C                  @ 1cy
    bcs   .L_no_fifo_marker                   @ 1cy
    @ yes we are
    mov   r8, r11                             @ 1cy
@@ -398,7 +401,7 @@ bus_run_asm:
    @ are we also triggering the trap?
    mov   r6, r11                             @ 1cy
    adds  r6, #1                              @ 1cy
-   cmp   r1, r6                              @ 1cy
+   cmp   r1, r6   @ #0xDF01                  @ 1cy
    bne   .L_no_trap_marker                   @ 1cy
    @ yes we are
    mov   r8, r9                              @ 1cy
@@ -422,7 +425,7 @@ bus_run_asm:
 @ -------------------------------------------------------------------------
 @ --> 16cy
 .L_write_l_df00:
-   delay 14                                  @ 15cy
+   delay 14                                  @ 14cy
    b     .L_clock_high_done                  @ 2cy --> 32cy
 
 @ -------------------------------------------------------------------------
@@ -431,7 +434,7 @@ bus_run_asm:
 @ --> 12cy
 .L_write_l_d000:
    delay 11                                  @ 11cy
-   b     .L_read_gpio_at25                     @ 2 --> 25
+   b     .L_read_gpio_at25                   @ 2cy --> 25cy
 
 @ =========================================================================
 @ handling memory write cases critical path
@@ -451,7 +454,7 @@ bus_run_asm:
 @ on leave: r7 = databus
 @ --> 13cy
    delay 7                                   @ 7cy
-   @ no need trigger the fifo, as the bankswitch is handled here fully
+   @ no need trigger the fifo, as the bankswitch is fully handled here
 
    @ read GPIOs @ 20cy
    ldr   r0, [r4, #SIO_GPIO_IN_OFFSET]       @ 1cy
@@ -593,8 +596,7 @@ bus_run_asm:
    mov   r12, r4
    pop   {r0, r1, r2, r3, r4, r5, r6, r7, pc}
 #else
-   @delay 1
-   b     .L_main_loop                        @ 2cy --> 31cy
+   b     .L_main_loop                        @ 2cy --> 30cy
 #endif
 
 
