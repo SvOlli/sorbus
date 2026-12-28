@@ -76,7 +76,7 @@ void internaldrive_check_job()
       return;
    }
 
-   int retval;
+   int retval = 0;   // no error code set -> all ok
 
    // flush is now available via API
    // but will be also run automatically after write and trim via an alarm
@@ -128,11 +128,23 @@ void internaldrive_check_job()
          retval = dhara_flash_read( _lba, &ram[_mem] );
          break;
       case 5: // write
+         // make sure 65C02 is stopped, to minimize chance of FIFO overflow
+         gpio_clr_mask( BUS_CONFIG_mask_rdy );
          retval = dhara_flash_write( _lba, &ram[_mem] );
+         gpio_set_mask( BUS_CONFIG_mask_rdy );
          intdrive_delayed_flush();
          break;
+      case 6: // flush
+         // make sure 65C02 is stopped, to minimize chance of FIFO overflow
+         gpio_clr_mask( BUS_CONFIG_mask_rdy );
+         dhara_flash_sync();
+         gpio_set_mask( BUS_CONFIG_mask_rdy );
+         break;
       case 7: // trim
+         // make sure 65C02 is stopped, to minimize chance of FIFO overflow
+         gpio_clr_mask( BUS_CONFIG_mask_rdy );
          retval = dhara_flash_trim( _lba );
+         gpio_set_mask( BUS_CONFIG_mask_rdy );
          intdrive_delayed_flush();
          break;
       default:

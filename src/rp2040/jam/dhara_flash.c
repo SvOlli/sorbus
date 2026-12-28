@@ -226,9 +226,9 @@ int dhara_nand_erase( const struct dhara_nand *n, dhara_block_t b,
                       dhara_error_t *err )
 {
    uint32_t interrupts = save_and_disable_interrupts();
-   multicore_lockout_start_blocking();
+   // since the bus_loop is already running in SRAM, no lockout is required
+   // the handler will make sure that the 65C02 CPU is stopped using RDY=0
    flash_range_erase( FLASH_DRIVE_OFFSET + (b * BLOCK_SIZE), BLOCK_SIZE );
-   multicore_lockout_end_blocking();
    restore_interrupts( interrupts );
 
    if( err )
@@ -252,9 +252,9 @@ int dhara_nand_prog( const struct dhara_nand *n, dhara_page_t p,
                      dhara_error_t *err )
 {
    uint32_t interrupts = save_and_disable_interrupts();
-   multicore_lockout_start_blocking();
+   // since the bus_loop is already running in SRAM, no lockout is required
+   // the handler will make sure that the 65C02 CPU is stopped using RDY=0
    flash_range_program( FLASH_DRIVE_OFFSET + (p*PAGE_SIZE), data, PAGE_SIZE );
-   multicore_lockout_end_blocking();
    restore_interrupts( interrupts );
 
    if( err )

@@ -163,8 +163,6 @@ bus_run_asm:
    mov   sp, r1
    strx  r4, saved_stack
 #else
-   bl    multicore_lockout_victim_init
-
    @ use sp as the base for the variables
    ldr   r1, .L_sp_base
    mov   sp, r1
@@ -657,5 +655,3 @@ buslog:
 saved_stack:
    .word 0
 #endif
-
-@.L_sp_base = 0x2000024c
