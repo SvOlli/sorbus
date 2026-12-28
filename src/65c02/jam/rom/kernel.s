@@ -95,12 +95,12 @@ reset:
 :
    txa
    asl
+   tax
    lda   cpuinits+1,x
    pha
    lda   cpuinits+0,x
    pha
    txa
-   asl
    asl
    tax
    jsr   PRINT
