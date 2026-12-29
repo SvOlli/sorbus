@@ -7,7 +7,7 @@
 #ifndef BUS_H
 #define BUS_H BUS_H
 
-#include "pico/stdlib.h"
+#include <pico/stdlib.h>
 
 typedef struct {
    uint32_t mask_address;  // input:  up to 16 contiguous bits

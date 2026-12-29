@@ -68,7 +68,6 @@ void system_cpu_detect()
 extern volatile uint32_t *buslog_states;
 void bus_run_w()
 {
-   //multicore_lockout_victim_init();
    bus_run_asm();
 }
 #endif
