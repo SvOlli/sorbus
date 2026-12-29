@@ -59,7 +59,9 @@ the area of $0100-$01ff when calling the kernel.
 
 Starting with kernel 0.7, this CPU is supported by the Sorbus JAM in both
 legacy and native mode. Before kernel 0.7, only legacy mode was supported.
-However, all vectors that are not available on a 6502 are set to a stub
+However, the support for native mode is still limited. The setup of native
+mode cannot be provided by the kernel, and is left to the application.
+Also, all vectors that are not available on a 6502 are set to a stub
 implementation, just triggering [meta mode](meta_mode.md) before resetting.
 
 These can be overloaded when switching bank $00 (RAM). Copying BIOS to RAM

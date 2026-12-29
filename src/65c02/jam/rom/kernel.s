@@ -81,10 +81,10 @@ reset:
    txs                  ; initialize stack to $FF
 
    ; instead of trying to detect the CPU here, rely on the CPU dectection
-   ; core that was rung before
+   ; core that was run before
    ; code here needs to be run on NMOS 6502 Rev.A, as this is the "lowest"
-   lda   CPUID
-   and   #$7f           ; set to 2MHz mode (only bit 7 is relevant)
+   lda   #$7f
+   and   CPUID          ; set to 2MHz mode (only bit 7 is relevant)
    sta   CPUID
    ldx   #<(cpunames-knownids)
 :
@@ -133,6 +133,17 @@ init_nmos6502:
    lda   #$01
    jmp   boota
 
+
+; 65CE02 gets a bit of special treatment
+.P4510
+init_65ce02:
+   ldy   #$01
+   tys
+   ldz   #$00
+
+.if 0
+   bra   init_65c02
+
 .P816
 init_65816:
    ; make sure all registers are initialized
@@ -164,16 +175,18 @@ init_65816:
    pld
 
    ; switch back to emulation mode
-   ;sec                 ; done with the sep
+   sec                  ; done with the sep
    xce
-   bra   init_65c02
-
-; 65CE02 gets a bit of special treatment
-.P4510
-init_65ce02:
-   ldy   #$01
-   tys
-   ldz   #$00
+.else
+   .byte $2c            ; skip next two bytes (1 byte shorter than bra)
+.P816
+init_65816:
+   ; other code does not work for some reason, also just filling up ROM
+   ; so just make sure that emulation mode is on even after soft reset
+   ; set up of 16 bit mode needs to be done by the user
+   sec                  ; done with the sep
+   xce
+.endif
    ; fall through for 65c02 init
 
 .PC02
