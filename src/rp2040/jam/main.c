@@ -92,19 +92,11 @@ int main()
    system_cpu_detect();
    system_reset( true );
 
-#if SWITCH_CORES
-   // run console and handlers in core1
-   multicore_launch_core1( io_run );
-
-   // run the bus in core0
-   bus_run();
-#else
    // run the bus in core1
    multicore_launch_core1( bus_run_asm );
 
    // run console and handlers in core0
    io_run();
-#endif
 
    // keep the compiler happy, since we should never get here
    return 0;

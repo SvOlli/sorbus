@@ -81,9 +81,6 @@
 // version string for meta mode
 extern const char *sorbus_version;
 
-// default is core 0: I/O, core 1: bus -> setting to non-zero switches
-#define SWITCH_CORES 0
-
 // core_bus.c
 // measure cycles per second and also use for logindex
 extern volatile uint32_t cycle_counter;         // this is also hard bound to buslog_states index

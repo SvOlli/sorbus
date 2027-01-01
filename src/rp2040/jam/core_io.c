@@ -552,13 +552,8 @@ void io_run()
 {
    multicore_fifo_drain();
 
-#if SWITCH_CORES
-   irq_set_exclusive_handler( SIO_FIFO_IRQ_NUM(1), fifo_irq_handler );
-   irq_set_enabled( SIO_FIFO_IRQ_NUM(1), true );
-#else
    irq_set_exclusive_handler( SIO_FIFO_IRQ_NUM(0), fifo_irq_handler );
    irq_set_enabled( SIO_FIFO_IRQ_NUM(0), true );
-#endif
 
    system_reset( false );
    for(;;)
