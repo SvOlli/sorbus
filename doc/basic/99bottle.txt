@@ -1,0 +1,17 @@
+0 GOTO100
+10 IFB=0THENPRINT" no more bottles";:RETURN
+20 IFB=1THENPRINT1;"bottle";:RETURN
+30 PRINTB;"bottles";:RETURN
+100 FORB=99TO1STEP-1
+110 GOSUB10:PRINT" of beer on the wall,";
+120 GOSUB10:PRINT" of beer."
+130 PRINT" Take one down and pass it around,";
+140 B=B-1:GOSUB10:B=B+1
+150 PRINT" of beer on the wall."
+160 PRINT
+170 NEXT
+180 PRINT" No more bottles of beer on the wall,";
+190 GOSUB10:PRINT" of beer."
+200 PRINT" Go to the store and buy some more,";
+210 B=99:GOSUB10
+220 PRINT" of beer on the wall."

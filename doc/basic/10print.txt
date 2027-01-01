@@ -1,0 +1,10 @@
+0 GOTO100
+10 PRINTCHR$(205.5+RND(.));:GOTO10
+11 PRINTCHR$(205+3*RND(.));:GOTO11
+12 PRINTCHR$(128+11*RND(.));:GOTO12
+13 PRINTCHR$(144+11*RND(.));:GOTO13
+14 PRINTCHR$(241+15*RND(.));:GOTO14
+100 PRINT"Press 1-5 to select a variant of '10print', 1 being the original."
+105 PRINT"You can press Ctrl+C while running and run again to select another."
+110 INPUTA$:IFA$<"1"ORA$>"5"GOTO110
+120 ONASC(A$)-48GOTO10,11,12,13,14
