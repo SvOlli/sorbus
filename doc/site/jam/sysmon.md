@@ -10,8 +10,7 @@ different versions to invoke:
   [extra chapter](../opcodes/cpu_detect.md) that discusses the different
   6502 variants (including the Rev.A) a bit more in detail
 - the standard version included in ROM and invoked either by pressing "m" in
-  the reset menu or by invoking BRK #$0e (or BRK #$00, if user vector UVBRK
-  wasn't changed)
+  the reset menu or by invoking BRK #$00.
 
 
 ## Invoking
@@ -233,8 +232,9 @@ will write the byte at $1000 to every location until $2000.
 
 Will read a 128 bytes sector from the internal drive to memory. In this
 case the first sector of the second bootblock containing the NMOS 6502
-toolkit. This internal drive has a capacity of 4MB in 32768 sectors from
-$0000 to $7fff.
+toolkit. This internal drive has a capacity of 4.5MB in 36864 sectors
+from $0000 to $8fff, of which the first 32768 sectors are used by the
+CP/M filesystem.
 
 Technically we're using sectors of 128 bytes here, not blocks combining
 16 sectors (2048 bytes) to a single block. But the `S` is already assigned

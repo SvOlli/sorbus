@@ -20,7 +20,7 @@
 - $0400-$CFFF: RAM for generic use
 - $D000-$DDFF: I/O which can be provided by external boards
 - $D000-$D3FF: scratch RAM that can by exchanged with $0000-$03FF
-    by writing to $DF03 (not accessable directly from 65C02)
+    by writing to $DF0C (not accessable directly from 65C02)
 - $DE00-$DEFF: I/O space reserved for future use provided by main RP2040 board
 - $DF00-$DFFF: I/O provided by main RP2040 board
 - $E000-$FFFF: bank 0 (RAM, used to load CP/M 65)
@@ -48,6 +48,7 @@
 - $DE00-$DEFF: (reserved)
 - $DF00-$DF7F: (internal: see below)
 - $DF80-$DFFF: (scratch RAM for internal drive access)
+
 
 ### Miscellaneous ($DF00-$DF0F)
 
@@ -106,6 +107,7 @@
        will be restored
 - $DF0E-$DF0F: reserved for future use
 
+
 ### Internal Drive ($DF10-$DF17)
 
 System provides 36864 blocks of 128 bytes = 4.5MB Data stored in flash @
@@ -131,9 +133,26 @@ Valid values are:
     - $0000-$7FFF (used by CP/M-fs)
     - $8000-$8FFF (reserved for future use, e.g. ROM-able Forth)
 
-Each transfer stops CPU until transfer is completed. Reading from strobe
-registers return result of last access. (A value of $80 indicates
-activity, $Fx indicates error, $00 success.)
+Each writing transfer stops CPU until transfer is completed. For writing,
+a $00 (using STZ) is recommended. Once job is started, memory address
+will be set to $00. Upon completion, bit 7 ($80) is set. Reading from a
+strobe register returns the the current state:
+
+- $00: in progress
+- $80: done, success
+- $Fx: done, error
+
+So a typical routine for reading a sector looks like this:
+
+```asm65c02
+   stz   $DF14
+:
+   lda   $DF14
+   bpl   :-
+   cmp   #$F0
+   bcs   handle_error
+```
+
 Memory address will be increased by $0080, LBA by $0001 after successful
 read or write to prepare for next sector transfer.
 
@@ -160,18 +179,19 @@ Note: when entering [meta mode](meta_mode.md), the ms based timers will
 be cancelled. The will be restarted from their initial value when meta
 mode is exited.
 
+
 ### Watchdog ($DF24-$DF27)
 
 Watchdog will be triggered after the specified number milliseconds.
 
 - counter is 24 bit
-- base address: $DF20
+- base address: $DF24
 - write to base address + 0: start watchdog, if milliseconds > 0
 - write to base address + 1: stop, set milliseconds low byte
 - write to base address + 2: stop, set milliseconds mid byte
 - write to base address + 3: stop, set milliseconds high byte
-- read on $DF20 shows watchdog active (bit7: watchdog running)
-- write to $DF20 also re-arms the watchdog, value written does not matter
+- read on $DF24 shows watchdog active (bit7: watchdog running)
+- write to $DF24 also re-arms the watchdog, value written does not matter
 - triggered watchdog is handled similar to trap ($DF01)
 
 

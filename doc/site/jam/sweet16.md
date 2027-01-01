@@ -194,7 +194,7 @@ Example:
 
 | Name | Opcode | Function |
 | ---- | ------ | -------- |
-| STP @Rn | $8n | Store pop indirect |
+| STP @Rn | $9n | Store pop indirect |
 
 The low order ACC byte is stored into the memory location whose address
 resides in Rn after Rn is decremented by 1. Then the high order ACC byte
@@ -568,7 +568,7 @@ However, these could be used for further expansions.
 | [LDD @Rn](#ldd-rn) | $6n | - | Load double byte indirect |
 | [STD @Rn](#std-rn) | $7n | - | Store double byte indirect |
 | [POP @Rn](#pop-rn) | $8n | - | Pop indirect |
-| [STP @Rn](#stp-rn) | $8n | - | Store pop indirect |
+| [STP @Rn](#stp-rn) | $9n | - | Store pop indirect |
 | [ADD Rn](#add-rn) | $An | - | Add |
 | [SUB Rn](#sub-rn) | $Bn | - | Subtract |
 | [POPD @Rn](#popd-rn) | $Cn | - | Pop double indirect byte |

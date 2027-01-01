@@ -11,7 +11,7 @@ The flash of the RP2040 contains the Kernel ROM and the flash filesystem
 image in RAW flash. Those can (and have to) be loaded independently from
 the core in flash, using the following commands:
 
--  picotool load -o 0x103FA000 -t bin <kernel>
+-  picotool load -o 0x103F8000 -t bin <kernel>
 -  picotool load -o 0x10400000 -t bin <filesystem>
 
 (This is a subject to change, because it's now possible to create a UF2

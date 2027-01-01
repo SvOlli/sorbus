@@ -208,9 +208,8 @@ Displaying and entering data works the same as on the original WozMon.
 There is an addition: instead of entering hex data, you can also enter
 ASCII by prepending the letter with a single quote (`'`). However, when
 entering multiple data, make sure that every letter is prepended with a
-quote, and also that the input is separated by spaces.
-
-Furthermore, the `R` command has been renamed to `G` for "go".
+quote, and also that the input is separated by spaces. Furthermore, the
+`R` command has been renamed to `G` for "go".
 
 All implemented commands (examples):
 

@@ -26,7 +26,7 @@ following values:
 
 - $00: switch area to RAM (required for CP/M, helpful for other things)
 - $01: main kernel bank with BRK handler, etc.
-- every valid bank >$02: helper function, BASIC, etc.
+- every valid bank >= $02: helper function, BASIC, etc.
 - invalid banks will switch to bank $01
 
 ## Overview
@@ -92,9 +92,9 @@ _isbrk:
 brkjump:
    cmp   #jumptablesize
    bcc   @okay          ; sanity check: if BRK operand out of scope
-   lda   #$00           ; reset, user BRK can lda (TMP16) to get BRK operand
+   lda   #jumptablesize ; end of table, contains vector for USER-INT
 @okay:
-   asl                  ; BRK >=$80 will always be =$00
+   asl                  ; at this point A is always < $80
    tax
    lda   @jumptable+1,x ; get address from jump table
    pha

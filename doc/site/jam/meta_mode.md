@@ -2,7 +2,7 @@
 # Meta-Mode
 
 Pressing `Ctrl+]` (or pressing the backslash `\` twice two time within
-0.15s) will get you in a "meta-mode"
+0.2s) will get you in a "meta-mode"
 where the CPU stops. This mode can also be invoked by writing to address
 `$DF01` or programming the watchdog timer (see
 [Memory Map & I/O Registers](memory_map_io_registers.md#watchdog-df24-df27)
@@ -35,7 +35,7 @@ pop-ups.
 
 ## Backtrace
 
-Pressing `B` will show the last 1024 accesses to the bus (aka
+Pressing `B` will show the last 4096 accesses to the bus (aka
 CPU cycles). This option will also provide some disassembly. However,
 not every line is valid, as an instruction takes several cycles to
 execute (up to 8), and the hardware indicating an instruction fetch

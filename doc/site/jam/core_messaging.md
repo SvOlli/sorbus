@@ -42,46 +42,9 @@ The Multicore Fifo
 
 The `bus-core` send messages to the `io-core` on what needs further
 attention. The message is packed into an `uint32`. This is unidirectional
-and "fire and forget".
-
-The format of the `uint32` is derived from the trace information and
-looks like this `0xCCDDAAAA`, where the parts are:
-
-- CC: command, so what to do
-- Note: CC is the only significant part, the rest is defined by that
-  command, what's noted here is just common practice
-- DD: data, the data bus, also just an 8-bit argument
-- AAAA: address, the address bus, also just an 16-bit argument
-
-Here's an overview of the command byte:
-
-| Value | Function                         | Note                                                  |
-| ----- | -------------------------------- | ----------------------------------------------------- |
-| 0x01  | Reset                            | handle reset line as well as reset of internal I/O    |
-| 0x02  | Notify about internal I/O write  | parameter are false, uint8 data, and uint16 address   |
-| 0x03  | Notify about internal I/O read   | parameter are true and uint16 address                 |
-| 0x04  | Meta                             | leave regular execution, stop system, enter meta mode |
-| 0x05  | CPU frequency tester             | every 1M clock cycles, the time spent is measured     |
-| 0x06  | Timer                            | used by cycle based timers                            |
-| 0x07  | Flash                            | flush the dhara flash layer                           |
-
-Others are undefined. Also the range supported internally only is 0x00-0x0F.
-
-The I/O functions (0x02 and 0x03) are handled slightly differently.
-
-### Message 0x02: Notify about internal I/O write
-
-- DD: data bus of 6502
-- AAAA: address bus of 6502
-- also note that the lowest bit of the command matches the r/!w line
-  (this is intended by design)
-
-### Message 0x03: Notify about internal I/O read
-
-- DD: data bus of 6502
-- AAAA: address bus of 6502
-- also note that the lowest bit of the command matches the r/!w line
-  (this is intended by design)
+and "fire and forget". The data sent is just the bus state. With one
+exception: if bit 31 is set, a FIFO overflow was detected and the
+`bus-core` waited for the `io-core` to process the messages.
 
 User Input
 ----------
@@ -91,41 +54,42 @@ Things would be so much easier without the user input. However, the
 needs to check for user input via and output by the program do be sent
 over the USB UART.
 
-The I/O core does each of these things in a loop: check for a fifo
-message, check for user input and check for output. If an action is
-required for one of these tasks.
+The I/O core does each of these things with different priorities:
 
-For storing the data for input and output the queues from the Pico SDK
-are used. No need to reimplement the wheel.
+- handle mass storage
+- handle user input from UART
+- handle program output to UART
+- handle FIFO messages
 
-The Event Queue
----------------
-
-For interrupts and other events that can happen, there is a tick based
-event queue inplemented. You can also create an event that will happen
-in, for example 20000 cycles, to flush the cache of the wear levelling
-flash storage. If another write takes place in between, you can cancel
-the previous event and set up a new one.
-
-The way of communication here is that the `io-core` sets up an event,
-and then the `bus-core` runs that loop to send the event back to the
-`io-core`. The intention here is to have a tight coupling of both cores.
+For storing the data for input and output the queues were implemented
+to be as quick as possible.
 
 The CPU pins
 ------------
 
-| Signal | 65C02 | bus-core | io-core |
-| ------ | ----- | -------- | ------- |
-| A0-A15 |   o   |    i     |         |
-| D0-D7  |   x   |    x     |         |
-| R/!W   |   o   |    i     |         |
-| CLK    |   i   |    o     |         |
-| RDY    |   i   |    i     |    o    |
-| IRQ    |   i   |          |    o    |
-| NMI    |   i   |          |    o    |
-| RESET  |   i   |    i     |    x    |
+| Signal | 65C02 | bus-core | io-core | comment |
+| ------ | ----- | -------- | ------- | ------- |
+| A0-A15 |   o   |    i     |         |         |
+| D0-D7  |   x   |    x     |         |         |
+| R/!W   |   o   |    i     |         |         |
+| CLK    |   i   |    o     |         |         |
+| RDY    |   i   |    x     |    o    | bus-core pulls RDY=0 on TRAP |
+| IRQ    |   i   |          |    o    | likely to be also triggered by expansion card |
+| NMI    |   i   |          |    o    | likely to be also triggered by expansion card |
+| RESET  |   i   |          |    x    |         |
 
 - x: used for input and output
 - i: input only
 - o: output only
 
+
+The Bus Loop
+------------
+
+- green arrows indicate a branch not taken (fall through)
+- red arrows indicate a branch taken using extra clock cycle
+- black arrows indicate normal program flow (fall through)
+- `@` indicates the current clock cycle (for both high and low CLK)
+- `+` indicates the number of clock cycles added by execution
+
+![bus_loop](../images/bus_loop_flowchart.png)
