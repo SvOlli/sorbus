@@ -40,13 +40,12 @@ start:
    .byte 10,"d) $0c: line input (enter)"
    .byte 10,"e) $0c: line input (edit)"
    .byte 10,"f) $0d: generate sine"
-   ; $0e: system monitor (at end)
+   .byte 10,"g) $0e: fill ascending"
    ; $0f: FB32X32INIT
    ; $10: SWEET16
    ; $11: PRDEC8
-   .byte 10,"g) $12: decimal print"
-   .byte 10,"h) $13: fill ascending"
-   .byte 10,"i) $0e: system monitor"
+   .byte 10,"h) $12: decimal print"
+   .byte 10,"i) $00: system monitor"
    .byte 10,"Ctrl+C) quit"
    .byte 10,0
 
@@ -79,8 +78,8 @@ jmptab:
    .word lineinput0  ; d
    .word lineinput   ; e
    .word gensine     ; f
-   .word decimal     ; g
-   .word ascending   ; h
+   .word ascending   ; g
+   .word decimal     ; h
    .word sysmon      ; i
 jmpend:
 

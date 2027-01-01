@@ -1592,7 +1592,6 @@ L25FD:
    lda   #$20 ; lowercase token
    and   TOKENCASE
    ora   TOKEN_NAME_TABLE,y
-   php
 @skip:
    plp
 .endif
