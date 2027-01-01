@@ -3,7 +3,7 @@
 cd "$(dirname "${0}")"
 
 FIFO_W_END='$DF2C'
-FIFO_R_END='$DF0D'
+FIFO_R_END='$DF09'
 
 dot -Tpng >"site/images/$(basename "${0}" .dot).png" <<EOF
 
@@ -28,10 +28,10 @@ digraph D {
    IS_READ_DF00 -> IS_READ_E000 [ label="+0\n>=\$DF00" color="green" ]
 
    IS_READ_E000      [ shape="oval" label="@10 +2\nread address < \$E000?" ]
-   IS_READ_E000 -> IS_READ_DF10 [ label="+1\n<\$E000" color="red" ]
+   IS_READ_E000 -> IS_READ_DF09 [ label="+1\n<\$E000" color="red" ]
    IS_READ_E000 -> SELECT_ROM [ label="+0\n>=\$E000" color="green" ]
 
-   SELECT_ROM        [ shape="rectangle" label="@12 +2\nset mem to ROM\ndelay" ]
+   SELECT_ROM        [ shape="rectangle" label="@12 +2\nset mem to ROM" ]
    SELECT_ROM -> PUT_DATA_ON_BUS [ label="+2" color="red" ]
 
    IS_READ_D000      [ shape="oval" label="@11 +2\nread address < \$D000?" ]
@@ -42,9 +42,9 @@ digraph D {
    IS_READ_0004 -> PUT_DATA_ON_BUS [ label="+1\n>=\$0004" color="red" ]
    IS_READ_0004 -> DELAY_R_0004 [ label="+0\n<\$0004" color="green" ]
 
-   IS_READ_DF10      [ shape="oval" label="@14 +2\nread address < ${FIFO_R_END}?" ]
-   IS_READ_DF10 -> FIFO_FOR_READ [ label="+0\n<${FIFO_R_END}" color="green" ]
-   IS_READ_DF10 -> PUT_DATA_ON_BUS [ label="+1\n>=${FIFO_R_END}" color="red" ]
+   IS_READ_DF09      [ shape="oval" label="@13 +2\nread address < ${FIFO_R_END}?" ]
+   IS_READ_DF09 -> FIFO_FOR_READ [ label="+0\n<${FIFO_R_END}" color="green" ]
+   IS_READ_DF09 -> PUT_DATA_ON_BUS [ label="+1\n>=${FIFO_R_END}" color="red" ]
 
    FIFO_FOR_READ     [ shape="rectangle" label="@15 +1\nmark fifo trigger" ]
    FIFO_FOR_READ -> PUT_DATA_ON_BUS
@@ -58,7 +58,7 @@ digraph D {
    PUT_DATA_ON_BUS   [ shape="rectangle" label="@16 +7\nread memory\nput data on bus\nR0 updated" ]
    PUT_DATA_ON_BUS -> READ_DONE
 
-   READ_DONE         [ shape="rectangle" label="@23 +7\nread path done\n@ <= 26" ]
+   READ_DONE         [ shape="rectangle" label="@23 +7\nread path done\n@ must <= 26" ]
    READ_DONE -> CLOCK_LOW [ label="+2" color="red" ]
 
    # everything CPU write related
@@ -78,7 +78,7 @@ digraph D {
    BANKSWITCH        [ shape="rectangle" label="@13 +17\ndelay\nread GPIO @20\nbankswitch" ]
    BANKSWITCH -> WRITE_RAM
 
-   DELAY_W_DF00     [ shape="rectangle" label="@15 +15\nmark fifo if <${FIFO_W_END}\nmark trap if \$DF01\nread GPIO @25" ]
+   DELAY_W_DF00     [ shape="rectangle" label="@15 +13\nmark fifo if <${FIFO_W_END}\nmark trap if \$DF01\nread GPIO @25" ]
    DELAY_W_DF00 -> WRITE_RAM [ label="+2" color="red" ]
 
    DELAY_W__DF00      [ shape="rectangle" label="@16 +14\ndelay" ]
@@ -97,8 +97,8 @@ digraph D {
    IS_RDY -> NO_LOG [ label="+1\nRDY=0" color="red" ]
 
    IS_FIFO_TRIGGER   [ shape="oval" label="@3 +2\nFIFO marker set?" ]
-   IS_FIFO_TRIGGER -> TRIGGER_FIFO [ label="+0\nr6 = 0" color="green" ]
-   IS_FIFO_TRIGGER -> NO_FIFO_TRIGGER [ label="+1\nr6 ≠ 0" color="red" ]
+   IS_FIFO_TRIGGER -> TRIGGER_FIFO [ label="+0\nr6 = r8" color="green" ]
+   IS_FIFO_TRIGGER -> NO_FIFO_TRIGGER [ label="+1\nr6 ≠ r8" color="red" ]
 
    TRIGGER_FIFO      [ shape="rectangle" label="@5 +7\nwrite multicore fifo" ]
    TRIGGER_FIFO -> COUNTER_LOG

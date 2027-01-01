@@ -86,6 +86,15 @@ The CPU pins
 The Bus Loop
 ------------
 
+This is a simplified flowchart of the code running on core 1 driving the bus.
+The focus is on being timing exact, where timing exact means that whatever
+branches are taken, the time spent in a loop is always the same, measured in
+RP2040 clock cycles. Simplified means that a few simple branches just skipping
+a single instruction are hidden inside code blocks and the error handling of a
+FIFO overflow is not shown here, even though it is implemented.
+
+Hints for easier understanding the chart:
+
 - green arrows indicate a branch not taken (fall through)
 - red arrows indicate a branch taken using extra clock cycle
 - black arrows indicate normal program flow (fall through)

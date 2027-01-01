@@ -281,7 +281,7 @@ bus_run_asm:
                                              @ --> 6cy
 
    @ mask 65C02 R/W
-   ands  r7, r0                              @ 1cy
+   tst   r7, r0                              @ 1cy
    beq   .L_65c02_writing                    @ 1cy --> 9cy
                                              @ --> 8cy
 
@@ -333,7 +333,7 @@ bus_run_asm:
    bics  r0, r0, r2   @ r0 = r0 & ~r2        @ 1cy
 
    @ get data from memory
-   ldrb  r7, [r5, r1]                        @ 1cy
+   ldrb  r7, [r5, r1]                        @ 2cy
 
    @ clear out the data bus
    str   r2, [r4, #SIO_GPIO_OUT_CLR_OFFSET]  @ 1cy
@@ -342,10 +342,10 @@ bus_run_asm:
    lsls  r7, r7, #16                         @ 1cy
    orrs  r0, r0, r7                          @ 1cy
    str   r0, [r4, #SIO_GPIO_OUT_SET_OFFSET]  @ 1cy
-                                             @ --> 23cy
+                                             @ --> 24cy
 
 .L_dataoutput_done:
-   delay 7                                   @ 7cy
+   delay 6                                   @ 6cy
    b     .L_clock_high_done                  @ 2cy --> 32cy
 
 @ =========================================================================
@@ -365,13 +365,13 @@ bus_run_asm:
 
 @ --> 15cy
 .L_read_l_0004:
-   delay 6                                   @ 6cy
-   b     .L_dataoutput_done                  @ 2cy --> 23cy
+   delay 7                                   @ 7cy
+   b     .L_dataoutput_done                  @ 2cy --> 24cy
 
 @ --> 14cy
 .L_read_g_d000:
-   delay 7                                   @ 7cy
-   b     .L_dataoutput_done                  @ 2cy --> 23cy
+   delay 8                                   @ 8cy
+   b     .L_dataoutput_done                  @ 2cy --> 24cy
 
 @ =========================================================================
 @ less critical parts: write
@@ -503,7 +503,7 @@ bus_run_asm:
 
    @ RDY = low --> no logging
    lsls  r7, r3, #1                          @ 1cy
-   ands  r7, r0                              @ 1cy
+   tst   r7, r0                              @ 1cy
    beq   .L_no_rdy                           @ 1cy --> 4cy
 
    @ second: check if something needs to be send to other core
@@ -521,14 +521,14 @@ bus_run_asm:
 @ --> 5cy
 
    movs  r7, #SIO_FIFO_ST_RDY_BITS           @ 1cy
-   ldr   r6, [r4, #SIO_FIFO_ST_OFFSET]       @ 2cy
-   ands  r6, r7                              @ 1cy
+   ldr   r6, [r4, #SIO_FIFO_ST_OFFSET]       @ 1cy
+   tst   r6, r7                              @ 1cy
    @ timing error here
    @ in case of a full fifo, 65c02 cycle will take extra RP2040 cycles
    @ as this should not happen (but could), this must be accepted
    beq   .L_multicore_overflow               @ 1cy --> 11cy (breaks timing)
-   str   r0, [r4, #SIO_FIFO_WR_OFFSET]       @ 2cy
-                                             @ --> 12cy
+   str   r0, [r4, #SIO_FIFO_WR_OFFSET]       @ 1cy
+                                             @ --> 10cy
 
 @ -------------------------------------------------------------------------
 @ check if trap trigger mark was set
@@ -536,10 +536,10 @@ bus_run_asm:
 @ assumption: r4 = SIO_BASE
 @ assumption: r3 = 65C02 CLK mask
 @ using: r7
-@ --> 12cy
+@ --> 10cy
 .L_multicore_fifo_done:
    cmp   r8, r9                              @ 1cy
-   bne   .L_no_trap                          @ 1cy -> 15cy
+   bne   .L_no_trap                          @ 1cy -> 13cy
    lsls  r7, r3, #1                          @ 1cy
    str   r7, [r4, #SIO_GPIO_OUT_CLR_OFFSET]  @ 1cy
    bics  r0, r0, r7   @ r0 = r0 & ~r7        @ 1cy
@@ -552,7 +552,7 @@ bus_run_asm:
 @ using: r5 (will be reset at start of next loop, this is at the end)
 @ using: r6
 @ using: r7
-@ --> 17cy
+@ --> 15cy
 .L_trap_done:
    @ increase cycle counter
    ldr   r7, cycle_counter                   @ 2cy
@@ -565,12 +565,12 @@ bus_run_asm:
    str   r0, [r6, r5]                        @ 2cy
    adds  r7, #1                              @ 1cy
    strx  r7, cycle_counter                   @ 2cy
-                                             @ --> 28cy
+                                             @ --> 26cy
 
 @ -------------------------------------------------------------------------
 @ rinse and repeat
 @ -------------------------------------------------------------------------
-@ --> 28cy
+@ --> 26cy
 .L_skip_logging:
 
 #if TEST_CODE
@@ -594,6 +594,9 @@ bus_run_asm:
    mov   r12, r4
    pop   {r0, r1, r2, r3, r4, r5, r6, r7, pc}
 #else
+   @ the delay below can be removed.
+   @ only here for having clock high and low using roughly the same time
+   delay 2                                   @ 2cy
    b     .L_main_loop                        @ 2cy --> 30cy
 #endif
 
@@ -603,17 +606,17 @@ bus_run_asm:
 @ =========================================================================
 @ --> 4cy
 .L_no_rdy:
-   delay 22                                  @ 22cy
-   b     .L_skip_logging                     @ 2cy --> 28cy
+   delay 20                                  @ 20cy
+   b     .L_skip_logging                     @ 2cy --> 26cy
 
 @ --> 6cy
 .L_no_multicore_fifo:
-   delay 4                                   @ 4cy
-   b     .L_multicore_fifo_done              @ 2cy --> 12cy
+   delay 2                                   @ 2cy
+   b     .L_multicore_fifo_done              @ 2cy --> 10cy
 
-@ --> 15cy
+@ --> 13cy
 .L_no_trap:
-   b     .L_trap_done                        @ 2cy --> 17cy
+   b     .L_trap_done                        @ 2cy --> 15cy
 
 @ -------------------------------------------------------------------------
 @ handling FIFO overflow
@@ -628,10 +631,10 @@ bus_run_asm:
 .L_multicore_overflow:
    lsls  r6, r3, #6
    orrs  r0, r6
+   movs  r7, #SIO_FIFO_ST_RDY_BITS
 .L_multicore_wait:
-   movs  r7, #SIO_FIFO_ST_RDY_BITS           @ 1cy
    ldr   r6, [r4, #SIO_FIFO_ST_OFFSET]
-   ands  r6, r7
+   tst   r6, r7
    beq   .L_multicore_wait
    str   r0, [r4, #SIO_FIFO_WR_OFFSET]
    b     .L_multicore_fifo_done
