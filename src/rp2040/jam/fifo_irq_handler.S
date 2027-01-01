@@ -30,6 +30,12 @@
 @ =========================================================================
 .extern irq_write_handlers
 .extern irq_read_handlers
+.extern multicore_fifo_overflow_counter
+.extern bus_stop_cause
+@ copied from jam.h
+#define META_BASE                (0x04000000)
+#define META_FIFO_OVERFLOW       (META_BASE  |   0x0005)
+
 
 @ =========================================================================
 @ Assembly code section
@@ -42,16 +48,16 @@
 
 fifo_irq_handler_asm:
    @ assuming input in SIO_FIFO is sanititized!!!
-   @ only in range of 0xDF00-0xDF7F for write / 0xDF00-0xDF0F for read
+   @ only in range of 0xDF00-0xDF2C for write / 0xDF00-0xDF09 for read
    @ since we are calling a C function, we need to save lr
-   # also r4, for alignment and we beed something for the SIO_BASE
+   # also r4, for alignment and we need something for the SIO_BASE
    push  {r4, lr}                            @ 3cy
 .Lagain:
    ldr   r4, =SIO_BASE                       @ 2cy
    ldr   r0, [r4, #SIO_FIFO_ST_OFFSET]       @ 1cy
    lsls  r0, r0, #31                         @ 1cy
    @ is there data in the queue? -> process it
-   bpl   .Lprocess                           @ 1/2cy
+   bmi   .Lprocess                           @ 1/2cy
    @ write any value to clear the error flags / acknowledge IRQ
    str   r0, [r4, #SIO_FIFO_ST_OFFSET]       @ 1cy
    @ leave the handler
@@ -60,19 +66,29 @@ fifo_irq_handler_asm:
    @ fetch FIFO entry
    @ r0 is also first parameter for C function
    ldr   r0, [r4, #SIO_FIFO_RD_OFFSET]       @ 1cy
+   lsrs  r1, r0, #31                         @ 1cy
+   beq   .Lnooverflow                        @ 2cy
+   ldr   r1, =multicore_fifo_overflow_counter
+   ldr   r2, [r1]
+   adds  r2, #1
+   str   r2, [r1]
+   ldr   r1, =bus_stop_cause
+   ldr   r2, =META_FIFO_OVERFLOW
+   str   r2, [r1]
+.Lnooverflow:
    @ set N(bit31) to R=1/W=0(bit24), only flag matters
-   lsls  r1, r0, #7                          @ 1cy
+   lsls  r2, r0, #7                          @ 1cy
    bmi   .Lbusread                           @ 1/2cy
-   @ write: 4 bytes get a common handler => 32 entries in table
-   @ as by definition, addressbus may only be 0xDF00-0xDF0F here
+   @ write: 4 bytes get a common handler => 11 entries in table
+   @ as by definition, addressbus may only be 0xDF00-0xDF2C here
    movs  r2, #0x7c                           @ 1cy
    ands  r2, r0                              @ 1cy
    ldr   r1, =irq_write_handlers             @ 2cy
    b     .Lcallexec                          @ 2cy
 .Lbusread:
-   @ read: a handler for each single byte of 0xDF00-0xDF0F
+   @ read: a handler for each single byte of 0xDF00-0xDF09
    @ write: 4 bytes get a common handler
-   @ as by definition, addressbus may only be 0xDF00-0xDF0F here
+   @ as by definition, addressbus may only be 0xDF00-0xDF09 here
    uxtb  r2, r0                              @ 1cy
    lsls  r2, r2, #2                          @ 1cy
    ldr   r1, =irq_read_handlers              @ 2cy

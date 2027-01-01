@@ -55,8 +55,8 @@ const io_post_func_t irq_write_handlers[16] = {
 
    io_irq_timer_ack_w,     // $df20-$df23: watchdog
    io_irq_watchdog_w,      // $df24-$df27: cycle counter
-   // everything below here will not be sent via FIFO
    io_irq_cyclecount_w,    // $df28-$df2b
+   // everything below here will not be sent via FIFO
    0,                      // $df2c-$df2f
 
    0,                      // $df30-$df33
@@ -87,6 +87,10 @@ const io_post_func_t irq_read_handlers[16] = {
 };
 
 
+#if 1
+void fifo_irq_handler_asm();
+#define fifo_irq_handler fifo_irq_handler_asm
+#else
 void fifo_irq_handler()
 {
    /* IRQ handler, try to minimize time spent here */
@@ -125,6 +129,7 @@ void fifo_irq_handler()
 
    multicore_fifo_clear_irq();
 }
+#endif
 
 
 uint8_t debug_peek( uint8_t bank, uint16_t addr )
