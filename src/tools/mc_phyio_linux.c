@@ -24,22 +24,20 @@ static uint8_t          mcurses_nodelay   = 0;
 uint8_t mcurses_phyio_init (void)
 {
    uint8_t  rtc = 0;
-   int      fd;
+   int      fd = fileno (stdin);
 
-   fd = fileno( stdin );
-
-   if( ioctl (fd, TCGETA, &mcurses_oldmode) >= 0 || ioctl (fd, TCGETA, &mcurses_newmode) >= 0 )
+   if( tcgetattr( fd, &mcurses_oldmode ) >= 0 )
    {
-      mcurses_newmode.c_lflag &= ~ICANON;                               // switch off canonical input
-      mcurses_newmode.c_lflag &= ~ECHO;                                 // switch off echo
-      mcurses_newmode.c_iflag &= ~ICRNL;                                // switch off CR->NL mapping
-      mcurses_newmode.c_oflag &= ~TAB3;                                 // switch off TAB conversion
-      mcurses_newmode.c_cc[VINTR] = '\377';                              // disable VINTR VQUIT
-      mcurses_newmode.c_cc[VQUIT] = '\377';                              // but don't touch VSWTCH
-      mcurses_newmode.c_cc[VMIN] = 1;                                  // block input:
-      mcurses_newmode.c_cc[VTIME] = 0;                                 // one character
-
-      if( ioctl( fd, TCSETAW, &mcurses_newmode ) >= 0 )
+      mcurses_newmode = mcurses_oldmode;
+      mcurses_newmode.c_lflag &= ~ICANON;             // switch off canonical input
+      mcurses_newmode.c_lflag &= ~ECHO;               // switch off echo
+      mcurses_newmode.c_iflag &= ~ICRNL;              // switch off CR->NL mapping
+      mcurses_newmode.c_oflag &= ~TAB3;               // switch off TAB conversion
+      mcurses_newmode.c_cc[VINTR] = _POSIX_VDISABLE;  // disable VINTR VQUIT
+      mcurses_newmode.c_cc[VQUIT] = _POSIX_VDISABLE;  // but don't touch VSWTCH
+      mcurses_newmode.c_cc[VMIN]  = 1;                // block input:
+      mcurses_newmode.c_cc[VTIME] = 0;                // one character
+      if( tcsetattr( fd, TCSANOW, &mcurses_newmode ) >= 0 )
       {
          rtc = 1;
       }
@@ -55,10 +53,9 @@ uint8_t mcurses_phyio_init (void)
  */
 void mcurses_phyio_done (void)
 {
-   int    fd;
+   int      fd = fileno (stdin);
 
-   fd = fileno (stdin);
-   (void)ioctl( fd, TCSETAW, &mcurses_oldmode );
+   (void)tcsetattr( fd, TCSADRAIN, &mcurses_oldmode );
 }
 
 /*
@@ -130,7 +127,7 @@ void mcurses_phyio_halfdelay( uint16_t tenths )
       mcurses_newmode.c_cc[VTIME] = tenths;  /* in tenths of sec */
    }
 
-   (void)ioctl( 0, TCSETAW, &mcurses_newmode );
+   (void)tcsetattr( 0, TCSADRAIN, &mcurses_newmode );
 }
 
 /*
