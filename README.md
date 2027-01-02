@@ -30,7 +30,7 @@ The project is fully open source, licensend under GPL v3:
   - for generating the CP/M-65 filesystem
     [cpmtools](https://github.com/lipro-cpm4l/cpmtools) is also required
 
-[An addtional page](https://xayax.net/sorbus/) has been setup to explain more
+[An additional page](https://xayax.net/sorbus/) has been setup to explain more
 about the ideas of the system, as well as some usecases.
 
 Also there is now an
