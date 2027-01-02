@@ -36,7 +36,6 @@
 #define DEBUG 0
 #define RP_MHZ 125
 
-#define FIRMWARE_PATH "../build/rp2040/jam_alpha_picotool.uf2"
 #define INITIAL_PC 0x10000000u
 
 // Pin masks (matching bus.h)
@@ -78,7 +77,7 @@ static void cdc_on_serial_data(void* ctx, uint8_t* buffer, int32_t length) {
 
 static void cdc_on_device_connected(void* ctx) {
   (void)ctx;
-  printf("USB CDC connected. Keypress for Sorbus menu. CTRL-C to exit.\n");
+  printf("USB CDC connected. Keypress for Sorbus menu. CTRL-\\ to exit.\n");
   fflush(stdout);
 }
 
@@ -118,10 +117,10 @@ static void poll_stdin(void) {
   ssize_t n = read(STDIN_FILENO, chunk, sizeof chunk);
   if (n == 0) { stdin_eof = true; return; } // EOF: stop polling, keep emulating
   for (ssize_t k = 0; k < n; k++) {
-    // 3 is Ctrl+C
-    if (chunk[k] == 3) {
+    // 0x1c is "Ctrl+\"
+    if (chunk[k] == 0x1c) {
       restore_termios();
-      printf("\n");
+      printf("\n\nExiting...\n\n");
       exit(0);
     }
     USBCDC__RP2040_sendSerialByte(cdc, chunk[k]);
@@ -129,20 +128,26 @@ static void poll_stdin(void) {
 }
 
 // ─── main ───────────────────────────────────────────────────────────────
-int main(void) {
+int main(int argc, char *argv[]) {
+  if( argc < 2 )
+  {
+    printf( "%s: simulate the Sorbus hardware\nUsage: %s <firmware_image>\n",
+            argv[0], argv[0] );
+    return 0;
+  }
   printf("Initializing 65C02 CPU card...\n");
   currentPins = m65c02_init(&cpu_card, &(m65c02_desc_t){});
   printf("Initial CPU pins: 0x%llx\n", (unsigned long long)currentPins);
 
   printf("Initializing RP2040...\n");
-  FILE* fw = fopen(FIRMWARE_PATH, "rb");
+  FILE* fw = fopen(argv[1], "rb");
   if (!fw) {
-    fprintf(stderr, "Firmware not found at %s\n", FIRMWARE_PATH);
+    fprintf(stderr, "Firmware not found at %s\n", argv[1]);
     return 1;
   }
   fclose(fw);
-  printf("Loading firmware from %s\n", FIRMWARE_PATH);
-  RP2040Options options = {.loadFirmware = FIRMWARE_PATH};
+  printf("Loading firmware from %s\n", argv[1]);
+  RP2040Options options = {.loadFirmware = argv[1]};
   mcu = RP2040_new(&options);
   printf("Firmware loaded successfully\n");
 

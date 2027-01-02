@@ -13518,7 +13518,7 @@ static int32_t BasePeripheral_byteAddressable(BasePeripheral* self) {
 }
 
 static int32_t BasePeripheral_readUint32(BasePeripheral* self, int32_t offset) {
-  BasePeripheral_warn(self, fmtStr("Unimplemented peripheral read from %x", (unsigned)(offset)));
+  BasePeripheral_warn(self, fmtStr("Unimplemented peripheral read from 0x%x", (unsigned)(offset)));
   if ((offset > 4096)) {
   BasePeripheral_warn(self, "Unimplemented read from peripheral in the atomic operation region");
   }
@@ -13620,7 +13620,7 @@ static void BasePeripheral__RP2040_info(BasePeripheral__RP2040* self, const char
 }
 
 static void BasePeripheral__RP2040_warn(BasePeripheral__RP2040* self, const char* msg) {
-  fprintf(stderr, "[%s] %s\n", self->name, msg);
+  //fprintf(stderr, "[%s] %s\n", self->name, msg);
 }
 
 static void BasePeripheral__RP2040_error(BasePeripheral__RP2040* self, const char* msg) {
