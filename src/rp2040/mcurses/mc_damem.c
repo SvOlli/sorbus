@@ -172,7 +172,7 @@ void mcurses_damem( mc_damem_t *mcd )
    config.data       = mcurses_damem_data;
    config.d          = (void*)(mcd);
    config.attributes = MC_ATTRIBUTES_DISASS;
-   config.charset    = 1;
+   config.charset    = 2 /*META_MENU_CHARSET*/;
 
    da_memory_linecache( dam, screen_get_lines() );
    lineview( &config );

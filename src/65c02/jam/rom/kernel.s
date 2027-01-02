@@ -68,7 +68,7 @@ reset:
                         ; everything else does NOP #$30
                         ; (well 65CE02 will do an LDA ($30,S),Y)
 
-   lda   #$01
+   lda   #$05           ; default: enable utf8 and crlf
    sta   UARTCF         ; reset USB UART configuration
 
    ldx   #$07
@@ -79,6 +79,9 @@ reset:
    bpl   :-
 
    txs                  ; initialize stack to $FF
+
+   lda   #$dd           ; $DD00 contains default glyphset
+   sta   UTF8MP
 
    ; instead of trying to detect the CPU here, rely on the CPU dectection
    ; core that was run before

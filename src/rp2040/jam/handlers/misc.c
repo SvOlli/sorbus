@@ -152,14 +152,14 @@ void io_irq_misc_0c_w( uint32_t in, uint16_t address, uint8_t data )
 {
    switch( address & 0x03 )
    {
-      case (MEM_ADDR_XRAMSW & 0x03): // swap pages
-         scratch_mem_alarm = add_alarm_in_us( 2, scratch_mem_action,
-                                              (void*)(uint32_t)data, true );
-         break;
       case (MEM_ADDR_CPUID & 0x03): // cpu feature
          // just overwrite so it can't be modified for a longer time
          ram[MEM_ADDR_CPUID] = (data & 0x80) | cpufeatures[cputype];
          cpu_speed( data & 0x80 );
+         break;
+      case (MEM_ADDR_XRAMSW & 0x03): // swap pages
+         scratch_mem_alarm = add_alarm_in_us( 2, scratch_mem_action,
+                                              (void*)(uint32_t)data, true );
          break;
       default:
          break;

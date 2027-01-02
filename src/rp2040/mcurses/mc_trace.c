@@ -131,7 +131,7 @@ void mcurses_trace( cputype_t cpu, uint32_t *trace, uint32_t entries, uint32_t s
    config.keypress   = mcurses_trace_keypress;
    config.d          = (void*)(&mch);
    config.attributes = MC_ATTRIBUTES_BACKTRACE;
-   config.charset    = 0;
+   config.charset    = 2 /*META_MENU_CHARSET*/;
 
    /* we're running a NULL-terminated list instead ringbuffer */
    if( !entries )

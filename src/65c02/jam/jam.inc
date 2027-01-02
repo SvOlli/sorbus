@@ -28,15 +28,16 @@ UARTRD := $DF08     ; (R) read from serial input queue (read only)
 UARTRS := $DF09     ; (R) get serial input queue size (read only, up to 127, >127: error)
 UARTWR := $DF0A     ; (W) write to serial output queue (write only)
 UARTWS := $DF0B     ; (R) get serial output queue size (read only, up to 127, >127: error)
-XRAMSW := $DF0C     ; (W) save/restore/swap pages $00-$03
-                    ; bits 0-3 -> pages 0-3 affected
-                    ; $40 RAM -> buffer, $80 RAM <- buffer, $c0 RAM <-> buffer
+UTF8MP := $DF0C     ; page of custom UTF-8 character map
 CPUID  := $DF0D     ; (R) CPU features:
                     ; $01 NMOS, $02 CMOS, $04 BIT (RE)SET, $08 Z reg, $10 16 bit
                     ; known CPUs:
                     ; $01 6502, $02 65SC02, $06 65C02, $0E 65CE02, $12 65816
                     ; $21 6502 Rev.A (no ROR)
                     ; $80 is writeable: $80=3MHz $00=2MHz
+XRAMSW := $DF0E     ; (W) save/restore/swap pages $00-$03
+                    ; bits 0-3 -> pages 0-3 affected
+                    ; $40 RAM -> buffer, $80 RAM <- buffer, $c0 RAM <-> buffer
 
 IDBASE := $DF10     ; internal drive
 IDLBAL := IDBASE+$0 ; LBA low

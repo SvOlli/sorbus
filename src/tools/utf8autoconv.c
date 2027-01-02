@@ -10,8 +10,8 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 
-#define DOCUMENTATION   "doc/site/jam/utf8codepages.md"
-#define SOURCECODE      "src/rp2040/common/utf8codepages.h"
+#define DOCUMENTATION   "doc/site/jam/utf8autoconv.md"
+#define SOURCECODE      "src/rp2040/common/utf8autoconv.h"
 
 typedef struct {
    uint16_t   glyph;
@@ -216,17 +216,20 @@ int doc( FILE *f )
    const char *c;
 
    fprintf( f,
-"\n# UTF-8 Codepages\n\n"
-"For output the UART config register (UARTCF/$DF0B) has two bits (2 & 3)\n"
-"that allow for selecting an output \"codepage\". For every codepage, the\n"
-"lower 128 characters are the same (the ASCII table). Codepage 0 is raw\n"
-"output, so the software has to create the multibyte sequences itself.\n"
-"The other codepages can output a multibyte character from just a single\n"
-"byte. The association of bytes to characters is stated below.\n"
+"\n# UTF-8 Automatic Conversion\n\n"
+"For output the UART config register in $DF07 (UARTCF) has a bit (2) to\n"
+"enable automated conversion of characters >= $80 to an UTF-8 sequence.\n"
+"When this is enabled, the register in $DF0C (UTF8MP) will be used as\n"
+"the high byte of a translation table.\n\n"
+"The translation table will be used that the lower 128 bytes are the low\n"
+"byte of a UTF-8 glyph. The higher 128 bytes are the high byte of the\n"
+"same glyph.\n\n"
+"After reset this is enabled by default.\n\n"
+"In RAM at $DD00, there is a default conversion table. This area is\n"
+"reserved for external I/O, so it cannot be accessed for the 65C02 CPU.\n\n"
 );
 
-
-   fprintf( f, "## Codepage 1\n\n" );
+   fprintf( f, "\n## Automatic Conversion Table at $DD00\n\n" );
    fprintf( f, "| Char | UTF-8 | Glyph | Description |\n" );
    fprintf( f, "| ---- | ----- | ----- | ----------- |\n" );
    for( i = 0; i < 0x80; ++i )
@@ -243,11 +246,11 @@ int doc( FILE *f )
          ++undef;
       }
    }
-   fprintf( f, "\nStill %d glyphs to be defined.\n", undef );
+   if( undef > 0 )
+   {
+      fprintf( f, "\nStill %d glyphs to be defined.\n", undef );
+   }
    
-   fprintf( f, "\n## Codepage 2\n\nRight now it is the same as codepage 1.\n" );
-   fprintf( f, "\n## Codepage 3\n\nRight now it is the same as codepage 1.\n" );
-
    return 0;
 }
 

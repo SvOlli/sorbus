@@ -1,14 +1,22 @@
 
-# UTF-8 Codepages
+# UTF-8 Automatic Conversion
 
-For output the UART config register (UARTCF/$DF0B) has two bits (2 & 3)
-that allow for selecting an output "codepage". For every codepage, the
-lower 128 characters are the same (the ASCII table). Codepage 0 is raw
-output, so the software has to create the multibyte sequences itself.
-The other codepages can output a multibyte character from just a single
-byte. The association of bytes to characters is stated below.
+For output the UART config register in $DF07 (UARTCF) has a bit (2) to
+enable automated conversion of characters >= $80 to an UTF-8 sequence.
+When this is enabled, the register in $DF0C (UTF8MP) will be used as
+the high byte of a translation table.
 
-## Codepage 0
+The translation table will be used that the lower 128 bytes are the low
+byte of a UTF-8 glyph. The higher 128 bytes are the high byte of the
+same glyph.
+
+After reset this is enabled by default.
+
+In RAM at $DD00, there is a default conversion table. This area is
+reserved for external I/O, so it cannot be accessed for the 65C02 CPU.
+
+
+## Automatic Conversion Table at $DD00
 
 | Char | UTF-8 | Glyph | Description |
 | ---- | ----- | ----- | ----------- |
@@ -142,15 +150,3 @@ byte. The association of bytes to characters is stated below.
 | $ff | 0x2588 | &#x2588; | full block |
 
 Still 15 glyphs to be defined.
-
-## Codepage 1
-
-As of now this codepage is not defined.
-
-| $80-$ff | 0xfffd | &#xfffd; | (to be defined) |
-
-## Codepage 2
-
-As of now this codepage is not defined.
-
-| $80-$ff | 0xfffd | &#xfffd; | (to be defined) |

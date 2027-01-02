@@ -5,13 +5,15 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "utf8codepages.h"
+#include "utf8autoconv.h"
 
+#if PICO_ON_DEVICE
+#include "jam.h"
+#endif
 
 uint16_t cs_to_cs16( uint8_t ch, uint8_t cs )
 {
-   /* cs >= 3 is UTF-8 passthrough */
-   if( (ch < 0x7f) || (cs > 2) )
+   if( ch < 0x7f )
    {
       return ch;
    }
@@ -24,12 +26,21 @@ uint16_t cs_to_cs16( uint8_t ch, uint8_t cs )
    switch( cs )
    {
       case 0:
-         return sorbus_codepage[ch & 0x7F];
+         return ch;
+      case 1:
+#if PICO_ON_DEVICE
+         {
+            uint16_t mapbase = (uint16_t)ram[MEM_ADDR_UTF8MP] << 8;
+            return ram[mapbase+(ch & 0x7F)] | (ram[mapbase+ch] << 8);
+         }
+#else
+         /* fall through in host based simulation */
+#endif
       default:
-         /* filter out undefined charsets */
+         /* default is C based conversion */
          break;
    }
-   return 0xFFFD;
+   return sorbus_codepage[ch & 0x7F];
 }
 
 

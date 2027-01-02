@@ -29,6 +29,10 @@
 #define META_INTERNAL_ERROR      (META_BASE  |   0x0004)
 #define META_FIFO_OVERFLOW       (META_BASE  |   0x0005)
 
+#define META_MENU_CHARSET        (2)
+
+#define MEM_ADDR_UTF8_DEF_PAGE   (0xDD00)
+
 #define MEM_ADDR_BANK            (0xDF00)
 #define MEM_ADDR_TRAP            (0xDF01)
 #define MEM_ADDR_RANDOM          (0xDF02)
@@ -39,8 +43,9 @@
 #define MEM_ADDR_UART_WRITE      (0xDF0A)
 #define MEM_ADDR_UART_WRITE_SIZE (0xDF0B)
 
-#define MEM_ADDR_XRAMSW          (0xDF0C)
+#define MEM_ADDR_UTF8MP          (0xDF0C)
 #define MEM_ADDR_CPUID           (0xDF0D)
+#define MEM_ADDR_XRAMSW          (0xDF0E)
 
 #define MEM_ADDR_INT_DRIVE       (0xDF10)
 #define MEM_ADDR_ID_LBA          (MEM_ADDR_INT_DRIVE + 0)
@@ -180,7 +185,7 @@ void timers_unfreeze();
 // uart.c
 extern bool console_crlf_enabled;
 extern bool console_flowcontrol_enabled;
-extern uint8_t console_charset;
+extern bool console_utf8conv;
 extern fifo256_t uart_in_queue, uart_out_queue;
 void io_irq_uart_read_r( uint32_t in, uint16_t address, uint8_t data );
 void io_irq_uart_ctrl_r( uint32_t in, uint16_t address, uint8_t data );

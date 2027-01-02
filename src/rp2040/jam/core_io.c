@@ -37,9 +37,9 @@ typedef void (*io_post_func_t)( uint32_t in, uint16_t address, uint8_t data );
 
 
 // UART configuration
-uint8_t console_charset = 0;
-bool console_crlf_enabled;
-bool console_flowcontrol_enabled;
+bool console_utf8conv = true;
+bool console_crlf_enabled = true;
+bool console_flowcontrol_enabled = true;
 
 // sliced up to handle areas of 4 bytes
 const io_post_func_t irq_write_handlers[16] = {
@@ -285,7 +285,7 @@ static inline void console_65c02()
          }
          else
          {
-            cs_put_utf8( out, console_charset );
+            cs_put_utf8( out, console_utf8conv ? 1 : 0 );
          }
       }
 #else
@@ -300,7 +300,7 @@ static inline void console_65c02()
          }
          else
          {
-            cs_put_utf8( out, console_charset );
+            cs_put_utf8( out, console_utf8conv ? 1 : 0 );
          }
       }
 #endif
@@ -491,7 +491,7 @@ static inline void console_rp2040()
                mc_he->address = 0x0400;
                mc_he->bank    = 1;
                mc_he->banks   = NUMBER_OF_BANKS;
-               mc_he->charset = 1;
+               mc_he->charset = META_MENU_CHARSET;
                mc_he->peek    = debug_peek;
                mc_he->poke    = debug_poke;
                mc_he->topleft = 0x0400;

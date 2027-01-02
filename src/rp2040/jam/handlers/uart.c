@@ -21,13 +21,15 @@
 //
 
 
+extern uint16_t sorbus_codepage[0x80];
+
 fifo256_t uart_in_queue, uart_out_queue;
 
 void console_set_uart( uint8_t data )
 {
-   console_crlf_enabled = data & 1;
+   console_crlf_enabled        = data & 1;
    console_flowcontrol_enabled = data & 2;
-   console_charset = (data >> 2) & 0x03;
+   console_utf8conv            = data & 4;
    uart_set_translate_crlf( uart0, console_crlf_enabled );
 }
 
@@ -83,8 +85,18 @@ void io_irq_uart_read_r( uint32_t in, uint16_t address, uint8_t data )
 
 void uart_reset()
 {
+   uint8_t i;
+
+   // set up default UTF-8 conversion in non-accessible RAM
+   for( i = 0; i < 0x80; ++i )
+   {
+      ram[MEM_ADDR_UTF8_DEF_PAGE+0x00+i] = sorbus_codepage[i] & 0xFF;
+      ram[MEM_ADDR_UTF8_DEF_PAGE+0x80+i] = sorbus_codepage[i] >> 8;
+   }
+   ram[MEM_ADDR_UTF8MP] = MEM_ADDR_UTF8_DEF_PAGE >> 8;
+
    fifo256_init( &uart_in_queue );
    fifo256_init( &uart_out_queue );
-   ram[MEM_ADDR_UART_CONTROL]    = 0x01;
+   ram[MEM_ADDR_UART_CONTROL]    = 0x05;
    console_set_uart( ram[MEM_ADDR_UART_CONTROL] );
 }

@@ -129,8 +129,8 @@ add_executable(translation_matrix
    )
 
 # tool to create utf-8 charset data
-add_executable(utf8codepages
-   utf8codepages.c
+add_executable(utf8autoconv
+   utf8autoconv.c
    )
 
 # tool to convert binary data to WozMon input
